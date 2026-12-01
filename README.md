@@ -1,0 +1,165 @@
+# dsh-dianshu-market
+
+> 中文 | [English](./README.en.md)
+
+**典枢数据平台（dianshudata.com）的 DeepSeek Harness 原生插件**。在对话里直接：
+浏览数据集市场、查详情与推荐、核对订单和钱包、下载并**本地解密**密封数据文件、
+直接调用已购数据 API、用内置 SQLite 做数据探查与分析；另含**数据安全柜**
+（dsbox 查账/账单/安全域编排）与「安全可控的数据使用」（在你的服务器上编排
+官方 dianshu CLI）。
+
+纯 Node 宿主插件：不需要额外起服务、不需要配 MCP、不需要 Python 环境——
+安装 → 登录 → 开聊。加解密流程用**真实字节级 fixture** 做回归验证，
+与站点线上协议逐字节兼容。
+
+## 特性一览
+
+- **全自动登录，零复制粘贴**：插件页卡片或对话里一句「登录典枢」，自动拉起
+  本机浏览器窗口，登录完成后凭证（Cookie → localStorage → Casdoor 授权码
+  PKCE 三级兜底）自动取回并绑定；先存后验，失败自动回滚。
+- **下载即解密，全程本地**：密封文件（ECDH + AES-CMAC 派生 + AES-GCM 分块）
+  在你机器上流式解密，链上发布状态自动轮询等待；明文不落第三方。
+- **数据 API 直调**：加密参数、签名、响应解密全自动，结果全文返回并留档
+  `api-data/`。
+- **分析三件套**：文件探查（格式/列画像/预览）→ 内存 SQLite 只读 SQL →
+  下载台账；不污染工作区。
+- **安全柜与服务器编排**：SSH 密码只进子进程环境/标准输入（askpass 机制），
+  绝不进命令行、日志与对话；毁机命令黑名单兜底；dv 写操作需二次确认。
+- **对宿主友好**：工具注册带撞名保护，任何一行激活失败都不拖累其他插件；
+  配置全部热更新。
+
+## 环境要求
+
+- DeepSeek Harness ≥ 0.2（桌面版或 Web 版均可）
+- Node.js ≥ 20（本地目录安装时由宿主加载，无独立进程）
+- 可选：Google Chrome 或 Microsoft Edge（全自动登录需要本机浏览器）
+
+## 快速开始
+
+1. **安装**（三种方式任选）
+   - 插件市场搜索「典枢数据市场」安装（上架后）；或
+   - 本地目录安装：DSH 设置 → 插件 → 从本地目录安装，指向本仓库检出目录；或
+   - 从源码：`git clone` 后在仓库目录 `npm install`（会拉入唯一运行时依赖
+     playwright-core，仅用于登录时拉起本机浏览器，不下载浏览器二进制），
+     再走本地目录安装。
+2. **登录**（全自动，0.5.0 起无需复制任何东西）：
+   - **插件页卡片**：设置 → 插件 → 典枢数据市场，点「浏览器登录（推荐）」，
+     在自动打开的窗口里正常登录（扫码/密码），凭证自动取回并绑定；
+   - 或对助手说「**登录典枢**」（`dianshu_login action="browser"`，同一条
+     全自动链路：打开本机浏览器窗口等登录，凭证自动取回）；
+   - 备用：浏览器登录 dianshudata.com 后从开发者工具 → Local Storage 复制
+     `token`，说「登录典枢，token 是 …」（先存后验，失败自动回滚）。
+3. **使用**：直接问，例如
+   - 「典枢上有没有医疗影像数据集？」→ `dianshu_search`
+   - 「我的余额和最近消费」→ `dianshu_account` + `dianshu_transactions`
+   - 「我买过哪些数据 API？第 3 个怎么调？」→ `dianshu_apis`
+   - 「调用这个 API 取个数」→ `dianshu_call_api`；「把订单里的数据下载解密」→ `dianshu_download`
+   - 「分析下这份数据，哪列空值最多」→ `dianshu_data_inspect` + `dianshu_data_analyze`
+
+完整说明书见 [docs/USAGE.md](./docs/USAGE.md)（[English](./docs/USAGE.en.md)）。
+
+## 工具一览
+
+| 工具 | 作用 | 需要登录 |
+| --- | --- | --- |
+| `dianshu_login` | 全自动浏览器登录 / 绑定 token / 查登录态 / 退出 | action |
+| `dianshu_account` | 资料 + 钱包余额一览 | 是 |
+| `dianshu_transactions` | 钱包交易明细（分页） | 是 |
+| `dianshu_search` | 市场搜索 / 首页推荐 / 我的数据集 | recommend 免登录 |
+| `dianshu_dataset` | 数据集详情（卖家/价格/格式/URL） | 是 |
+| `dianshu_orders` | 已购订单；`downloadableOnly` 看可下载项 | 是 |
+| `dianshu_apis` | 已购数据 API 列表与参数详情 | 是 |
+| `dianshu_call_api` | 直接调用已购数据 API（加密通道自动） | 是 |
+| `dianshu_download` | 下载并解密已购数据文件 | 是 |
+| `dianshu_data_inspect` | 本地数据探查（格式/列/预览） | 否 |
+| `dianshu_data_analyze` | 内存 SQLite 跑只读 SQL | 否 |
+| `dianshu_workspace` | 下载台账与工作区管理 | 否 |
+| `dianshu_secure_usage` | 安全可控的数据使用：在你指定的服务器上编排官方 dianshu CLI（体检/安装/登录/已购/下载） | 是（SSH） |
+
+### 数据安全柜组件 dianshu-safebox（v0.8.0）
+
+| 工具 | 作用 | 需要登录 |
+| --- | --- | --- |
+| `dsbox_account` | 安全柜余额/欠费/资料汇总 | 是（与主站同一 token） |
+| `dsbox_records` | 计费流水分页 + 支付详情 | 是 |
+| `dsbox_order` | 订单核验 / 申领文件列表 | 是 |
+| `dsbox_bill` | 月度账单 PDF 落盘 | 是 |
+| `dsbox_dv` | 命令服务器上操作 dv 安全域/实例/审计（写需 confirm；两段式登录；apt 安装） | SSH 密码 |
+| `dsbox_config` | 通道就绪状态 / 保存 SSH 密码（绝不回显） | — |
+
+`dianshu-lib`（知识库）为预留行：官方测试环境未定版，激活不注册任何工具，可安全禁用。
+
+## 配置（DSH 设置 → 插件 → 本插件）
+
+| 字段 | 默认 | 说明 |
+| --- | --- | --- |
+| `apiUrl` | `https://api.dianshudata.com` | 主 API 域名（测试环境可改） |
+| `requestTimeoutMs` | `30000` | 单请求超时毫秒 |
+| `outputDir` | `~/Downloads/dianshu-market` | 下载与数据文件的默认目录 |
+| `helperPage` | `false` | 站点协助页回环登录（实验，待网页端上线） |
+| `apiDataKeep` | `true` | 数据 API 结果留档 api-data/ |
+| `downloadPollTimeoutMs` | `600000` | 下载等待链上发布上限 |
+| `libBaseUrl` | `https://test-lib.dianshudata.com` | 知识库站点（预留） |
+| `dsboxApiUrl` | `https://dsbox-api.dianshudata.com` | 安全柜 API 域名 |
+| `dsboxCmdHost` | 空 | 命令服务器 SSH 目标（如 `ubuntu@10.10.10.52`） |
+| `dsboxCmdUser` | `ubuntu` | `dsboxCmdHost` 未写 user@ 时的登录用户 |
+
+全部字段热更新，改完立即生效，不重启插件。token 不进配置——存于 DSH
+凭据体系（主站 `dianshu/token`、SSH 密码 `dianshu/sshPassword` 两把独立记录），
+日志与对话不回显明文。
+
+## 项目结构
+
+```text
+index.js              唯一 import 宿主包的入口（组件行分支装配）
+lib/                  纯 Node 实现，零宿主依赖，可独立单测
+  client.js           主站 API 客户端（信封/错误前缀与线上协议一致）
+  crypto.js sealed.js keystore.js   加解密三件套（字节级 fixture 验证）
+  pipeline.js chain.js kms.js       下载管线 / 链上发布 / OpenBao KMS
+  sdk.js              数据 API 加密调用 SDK
+  format.js           输出格式化（与官方客户端逐字符一致）
+  tools.js            市场 13 工具定义
+  dsbox-client.js dsbox-tools.js    安全柜 API 与 6 工具
+  secure-usage.js ssh-exec.js       官方 CLI 的 SSH 编排通道
+  analysis.js workspace.js          探查 / SQLite 分析 / 台账
+  token-store.js oauth.js           凭据库读写 / Casdoor PKCE
+  browser.js web-api.js skills.js   登录卡片（浏览器包）/ 本地桥 / 技能供给
+skills/               随包发布的技能（market/login/search/safe/usage）
+locale/  docs/  test/  scripts/     中英文案 / 手册与详情页 / 289 项单测 / 测试桩
+cordis.patch.yml      一个包 = 三组件行（dianshu-data / dianshu-safebox / dianshu-lib）
+```
+
+## 安全与隐私
+
+- token 与 SSH 密码存于 DSH 凭据体系（`dianshu/token`、`dianshu/sshPassword`
+  两把独立记录），日志、对话、工具输出只出现掩码（`eyJh…sUd0`）。
+- 下载解密、数据探查与 SQL 分析全部在本机进行；插件不上传任何数据内容。
+- 服务器侧命令只走白名单编排 + 毁机命令黑名单兜底；写操作需显式确认。
+- 登录取回的凭证只在本地回环与官方域名之间流转，无第三方中转。
+
+## 开发
+
+```bash
+npm install
+npm test        # 289 项单测，零第三方测试框架（node:test）
+```
+
+测试哲学：加密/密封/签名等核心路径用**真实字节 fixture** 回归
+（`test/fixtures/vectors.json`）；其余为
+stub 驱动的行为测试（假 fetch/假 spawn/假 React），不碰真实网络。
+`scripts/test-host-setup.mjs` 为 pretest 提供宿主包桩，使仓库在没装 DSH 的
+机器上也能全量跑测试。端点行为以线上协议为准逐一验证。
+
+## 版本与变更
+
+见 [CHANGELOG.md](./CHANGELOG.md)（遵循 Keep a Changelog 与语义化版本）。
+使用手册：[docs/USAGE.md](./docs/USAGE.md)（[English](./docs/USAGE.en.md)）。
+
+## 相关
+
+- [典枢数据平台](https://dianshudata.com)：所对接的数据集市站点。
+- [DeepSeek Harness](https://dsh.so)：宿主运行时。
+
+## 许可
+
+MIT — 详见 [LICENSE](./LICENSE)。

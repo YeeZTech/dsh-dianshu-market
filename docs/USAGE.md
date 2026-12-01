@@ -1,0 +1,173 @@
+# 使用手册
+
+本手册面向「装好插件之后」的日常使用。安装步骤见根 README。
+
+## 1. 第一次登录
+
+> 0.5.0 起登录是**全自动**的：不需要 F12、不需要复制任何东西。
+> 手动绑定只作为备用路径保留（断网、没装 Chrome/Edge 等场景）。
+
+### 方式 0：插件页「浏览器登录」按钮（推荐，0.5.0 起）
+
+DSH 设置 → 插件 → **典枢数据市场**，详情页「典枢登录」卡片顶部就是
+**「浏览器登录（推荐）」**按钮：
+
+1. 点按钮 → 插件自动在你机器上打开一个典枢网站窗口
+   （优先用已安装的 Chrome/Edge，全新临时配置，不碰你日常浏览器数据）；
+2. 在窗口里照常登录：微信扫码或账号密码均可；
+3. 登录成功的瞬间，插件自动从页面取回凭证、关窗、验证并绑定，
+   卡片回显你的昵称。**全程不用复制任何字符串，token 不经过聊天。**
+
+取凭证的优先级（0.6.0 起）以**站点登录态为准**：先看浏览器里的站点
+cookie token（典枢后端、尤其 KMS 只认这个），其次 localStorage token；
+官方 SSO 授权码链路（与官方 CLI 同款 OAuth2 + PKCE）只在超时前没拿到
+站点凭证时才作为兜底兑换。对用户都完全透明。
+
+等待上限 5 分钟，可点「取消」。如果机器上没有 Chrome/Edge，卡片会给出
+原因，此时走方式 2 的备用绑定。
+
+### 方式 1：对话里说「登录典枢」
+
+对助手说「**登录典枢**」，助手调用 `dianshu_login(action="browser")`，
+效果与按钮相同（同一条全自动链路）：打开本机浏览器窗口等你登录，
+凭证自动取回。（实验性的站点协助页回环流程默认关闭——典枢站是 SPA，
+任意路径都返回 200，探测分不出协助页是否真上线；待站点部署
+`/dsh-login` 后可在设置里开启 `helperPage` 启用回环回调。）
+已登录且凭证有效时该调用直接返回昵称，不会重复开窗。
+
+### 方式 2：手动绑定 token（备用）
+
+1. 浏览器打开 https://dianshudata.com 并登录（微信扫码或账号密码均可）。
+2. 按 `F12` 打开开发者工具 → **应用 / Application** 标签 →
+   左侧 **Local Storage** → `https://dianshudata.com`。
+   （Safari 需先在 偏好设置→高级 勾选「显示开发菜单」。）
+3. 找到键名 `token` 的那一行，双击值，**整行复制**——JWT 很长，
+   截断会导致验证失败。
+4. 回到 DSH 对话，直接说：
+
+   > 帮我登录典枢，token 是 eyJhbGciOi……（粘贴完整值）
+
+   助手会调用 `dianshu_login(action="bind")`。该工具先保存、再调用
+   平台 getUserInfo 验证：成功会回显你的昵称；失败自动回滚，
+   不会留下坏凭据。插件页卡片底部的「备用：手动粘贴 token」同理。
+
+> 不想把 token 发到对话里？把它写进宿主凭据引用 `DIANSHU_TOKEN`
+> （或 DSH 环境变量注入），插件读取顺序为：
+> 记录 `dianshu/token` → 引用 `DIANSHU_TOKEN` → 进程环境变量。
+
+## 2. 日常能问什么
+
+| 你说 | 助手调用 |
+| --- | --- |
+| 「典枢上有没有 XX 数据集」 | `dianshu_search(scope="market", keyword="XX")` |
+| 「首页有什么推荐」（未登录也行） | `dianshu_search(scope="recommend")` |
+| 「我发布的数据集审核过了吗」 | `dianshu_search(scope="mine")` |
+| 「看下 ID 1234 这个数据集」 | `dianshu_dataset(datasetId=1234)` |
+| 「我还有多少钱 / 最近买了啥」 | `dianshu_account` |
+| 「最近一个月的消费明细」 | `dianshu_transactions` |
+| 「我买过的数据都能下载吗」 | `dianshu_orders(downloadableOnly=true)` |
+| 「我的订单列表」 | `dianshu_orders` |
+| 「我买过哪些数据 API」 | `dianshu_apis` |
+| 「API 7 需要传什么参数」 | `dianshu_apis(apiId=7)` |
+| 「登录典枢」 | `dianshu_login(action="browser")` |
+| 「退出典枢登录」 | `dianshu_login(action="logout")` |
+
+搜索/列表结果里带 `📋 https://dianshudata.com/dataDetail/<id>` 链接，
+点开会到网站详情页，两边数据同源。
+
+## 3. 取数：调用 API 与下载数据集
+
+**已购数据 API（在线取数）**
+
+- 「调用我买的那个身份证核验 API，参数 name=张三, idno=…」
+  → `dianshu_call_api`（加密握手全自动，返回明文结果；结果同时落盘到
+  `{outputDir}/api-data/{API 名称}_{时间戳}.json`，方便二次分析）
+- 不知道 apiId？先 `dianshu_apis` 列一下，两个 ID 都能用。
+
+**已购数据文件（下载 + 本地解密）**
+
+- 「把订单 TC2026… 的数据下载下来」→ `dianshu_download`
+  - 文件默认落到 `{outputDir}/downloads/`（outputDir 默认
+    `~/Downloads/dianshu-market`；传 `outputDir` 参数可指定别处）；
+  - 首次下载若数据需链上授权，会自动发起并轮询（最长约 10 分钟）；
+  - 解密全程流式在本机完成，落盘即明文。
+
+## 3.5 数据安全柜组件（v0.8.0）+ 安全可控的数据使用
+
+安装后设置里有独立一行 `dianshu-safebox`。与主站**同一典枢账户**：主站登录后
+安全柜 API 直接可用；命令服务器（跑 `dv` / `dianshu` CLI 的 Linux 机器）
+走 SSH，需要一次性配置。
+
+- 一次性配置：对话里说「把 SSH 密码 1q2w… 存到典枢安全柜」（`dsbox_config`
+  落库，绝不回显），或直接告诉助手设置里的 `dsboxCmdHost`（如
+  `ubuntu@10.10.10.52`）。密码也可用环境变量 `DIANSHU_SSH_PASSWORD` 提供。
+- 查账：`dsbox_account` 余额/欠费/资料；`dsbox_records` 计费流水（可给
+  payCode 看支付详情）；`dsbox_bill 2026-11` 下载月度账单 PDF；
+  `dsbox_order` 按订单号/申领号核验。
+- 安全域与实例（`dsbox_dv`）：只读命令（`dv domain list`、`dv audit list`
+  等）直接跑；写命令（create/start/import/approve…）会先把完整命令展示
+  给你、需 confirm=true 二次确认。首次使用：`action="install"` 走 apt 装
+  dv CLI，再 `action="login_start"` 两段式登录（浏览器授权→把页面显示的
+  授权码发回）。
+- 市场组件同步新增 `dianshu_secure_usage`：在你指定的服务器上跑官方
+  `dianshu` CLI——已购列表、下载取数。注意交付语义：SL_PERMISSIVE 落
+  `.enc` 密文（解密仍走网页），SL_SECURED 落 `.sealed` 需用 `dsbox_dv`
+  导入安全域实例后才能使用。
+- 安全边界：SSH 执行器带毁机命令黑名单（rm -rf /、mkfs、shutdown 等一律
+  拒绝）；密码只进子进程环境/标准输入，不进命令行、日志与对话。
+- `dianshu-lib`（知识库）行现为**预留占位**：官方测试环境未定版，激活不
+  注册任何工具与卡片，可安全禁用；实现保留在仓库，站点转正后恢复。
+
+升级注意：v0.7.1 起组件身份写在每行 config 里；v0.8.1 起三行更名为 dianshu-data / dianshu-safebox / dianshu-lib（旧 id 仍作兼容别名）。本地目录安装是符号链接，
+**重启 DSH 即可生效**（无需重装）；之后更新其他插件不会再被典枢的激活失败拖住。
+
+## 4. 分析：探查与 SQL
+
+- 「看看这个文件长什么样」→ `dianshu_data_inspect`
+  （格式、行列数、每列类型/空值/去重/示例、前几行预览）
+- 「这批订单里金额最高的是哪笔？」→ `dianshu_data_analyze`
+  插件把数据文件装进**内存 SQLite**，交给助手一条只读 SQL。
+  表名 = 文件名（去扩展名），列名 = 表头；值是文本存储，
+  数字比较用 `CAST(col AS REAL)`。
+- 「之前下载过什么？」→ `dianshu_workspace(action="list")`
+
+三个工具都只碰本机文件，不会上传任何数据。
+
+## 5. 常见问题
+
+**Q：绑定成功但 `status` 显示「接口未返回资料」？**
+token 过期或网站侧登出。重新走一遍第 1 节即可。
+
+**Q：所有工具都报「未登录」？**
+凭据三层里没有任何 token。按第 1 节绑定，或检查 `DIANSHU_TOKEN`
+是否注入到了 DSH 宿主进程。（0.6.0 起未登录/过期一律按统一语义
+抛错，不再返回软提示。）
+
+**Q：能直接调用数据 API 取数 / 下载数据集吗？**
+可以。`dianshu_call_api` 走加密通道直接取数；`dianshu_download`
+把已购的密封文件下载到本地并解密。详见第 3、4 节。
+
+**Q：token 安全吗？**
+它存进 DSH 凭据体系（宿主加密存储位），不进插件配置文件、不进对话
+日志，也不会被任何工具原样回显（`status` 只报来源与掩码）。
+
+**Q：内网/测试环境？**
+设置页把 `apiUrl` 改成对应域名即可，热生效不用重启。
+
+## 6. 已知边界
+
+- 登录仅支持 token 绑定；微信扫码在 M3（受网站风控评估影响，时间待定）。
+- `pageSize` 服务端与插件双侧受限（上限 100），翻页请小步走。
+- 数据集市场搜索为**名称模糊匹配**，无语义检索；同义词多试几个效果更好。
+
+## 7. 给开发者
+
+- 仓库内跑测试：`npm test`（Node ≥ 20，无第三方依赖）。`pretest` 会自动
+  准备 `node_modules/@deepseek-ai/` 测试替身：`dsh-tools` 用恒等 stub，
+  `schemastery` 优先**软链本机 DSH profile 里的真包**（避免「替身什么都能
+  调、宿主一装就崩」的 API 误用，如 `z.number().integer()` 这类）。
+- 端点行为以线上协议为基准，改动请保持
+  `test/format.test.mjs` 的逐字符断言可过。
+- 宿主依赖全部走 optional peer：`@deepseek-ai/dsh-tools`、
+  `dsh-credentials`、`schemastery` 由 DSH 运行时提供，npm 上装不到
+  也不该装（版本陈旧/私有）。

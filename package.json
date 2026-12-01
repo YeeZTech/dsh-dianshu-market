@@ -1,0 +1,75 @@
+{
+  "name": "dsh-dianshu-market",
+  "version": "0.8.1",
+  "description": "DeepSeek Harness 插件：在会话与设置页里直接使用典枢数据平台（登录、搜索、下载解密、数据 API、本地分析）。DSH plugin for the Dianshu data marketplace.",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json",
+    "./client": "./lib/browser.js"
+  },
+  "files": [
+    "index.js",
+    "lib/",
+    "skills/",
+    "locale/",
+    "docs/",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "icon": "./icon.svg",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "pretest": "node scripts/test-host-setup.mjs"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "dianshu",
+    "典枢",
+    "data-marketplace",
+    "dataset"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "playwright-core": "^1.49.0"
+  },
+  "engines": {
+    "node": ">=20",
+    "dsh": ">=0.2.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-ui-renderer"
+      ],
+      "platform": "web"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-credentials": "*",
+    "@deepseek-ai/dsh-tools": "*",
+    "@deepseek-ai/schemastery": ">=3.18.4 <4"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-credentials": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    },
+    "@deepseek-ai/schemastery": {
+      "optional": true
+    }
+  }
+}

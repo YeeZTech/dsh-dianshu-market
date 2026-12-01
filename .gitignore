@@ -1,0 +1,46 @@
+# ── 依赖与构建产物 / dependencies & build output ──────────────────
+node_modules/
+# package-lock.json 提交（插件带运行时依赖 playwright-core，锁文件保证
+# 本地目录安装与 CI 复现一致）。 The lockfile IS committed on purpose:
+# the plugin ships a runtime dependency (playwright-core); pin it.
+dist/
+build/
+*.tgz
+
+# ── 系统杂项 / OS junk ─────────────────────────────────────────────
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+desktop.ini
+
+# ── 日志与本地数据 / logs & local data ─────────────────────────────
+*.log
+logs/
+npm-debug.log*
+yarn-error.log*
+pnpm.log*
+
+# ── 密钥与环境变量（永远不进仓库）/ secrets, never commit ──────────
+.env
+.env.*
+!.env.example
+.npmrc
+*.pem
+*.key
+
+# ── 编辑器与工具 / editors & tools ─────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ── 测试缓存 / test caches ─────────────────────────────────────────
+coverage/
+.nyc_output/
+.test-cache/
+
+# ── 会话恢复草稿（本机调试用，非项目内容）/ session recovery scratch
+.recover/

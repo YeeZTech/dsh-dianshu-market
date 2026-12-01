@@ -1,0 +1,112 @@
+{
+  "privA": "60d61a1d92b26608016dba8cb8e8e96fd44d5dee0a0415a024657e47febcced8",
+  "pubA": "731234931a081e9beae856318a9bf32ac3698ea8215bf74f517f8377cc6ba8740e28ed87c97d0ee8775bc83505867b0bc34a66adc91f0ea9b44c80533f1a3dca",
+  "privB": "2a8c3f5d1b0e9743c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3",
+  "pubB": "8912eac2dbb6bf1bbb0d27ee664e29fb3de8133841980dbc478afb07c837db78b7a95c4cd788870ac0b2234f44526c65e24763644bd4043d2ee8f5b6b3bc8079",
+  "cases": [
+    {
+      "kind": "derive",
+      "pub": "731234931a081e9beae856318a9bf32ac3698ea8215bf74f517f8377cc6ba8740e28ed87c97d0ee8775bc83505867b0bc34a66adc91f0ea9b44c80533f1a3dca",
+      "priv": "2a8c3f5d1b0e9743c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3",
+      "key16": "b40972a1f8b9820b5892efb626ac695e"
+    },
+    {
+      "kind": "derive",
+      "pub": "8912eac2dbb6bf1bbb0d27ee664e29fb3de8133841980dbc478afb07c837db78b7a95c4cd788870ac0b2234f44526c65e24763644bd4043d2ee8f5b6b3bc8079",
+      "priv": "60d61a1d92b26608016dba8cb8e8e96fd44d5dee0a0415a024657e47febcced8",
+      "key16": "b40972a1f8b9820b5892efb626ac695e"
+    },
+    {
+      "kind": "keccak",
+      "keccak": "c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470"
+    },
+    {
+      "kind": "keccak",
+      "keccak": "4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45",
+      "input": "abc"
+    },
+    {
+      "kind": "keccak",
+      "keccak": "47173285a8d7341e5e972fc677286384f802f8ef42a5ec5f03bbfa254cb01fad",
+      "input": "hello world"
+    },
+    {
+      "kind": "keccak",
+      "keccak": "d80ef5eb59e837b8ef62344d9f9bb6f18d10590aa7cada118d3f5fd60f7dc0ee",
+      "input": "requestOffChainSkey(bytes32,bytes32,bytes32)"
+    },
+    {
+      "kind": "encInput",
+      "pub": "8912eac2dbb6bf1bbb0d27ee664e29fb3de8133841980dbc478afb07c837db78b7a95c4cd788870ac0b2234f44526c65e24763644bd4043d2ee8f5b6b3bc8079",
+      "priv": "2a8c3f5d1b0e9743c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3",
+      "input": "{\"a\":1}",
+      "pkgHex": "7115e5a7ee4c3bcd13b2a63841ac1aed326c6f8b32f15ec043ffb365fcd1970fcf0ea043826623e925612584d179de7ef2f2e09ce6a71cb4cb917ab93b4392ac4a88fa27ab0b8beea18a06a68730e58684fe38199a4a29d6cfb8cdb7b13b8c644c86a2"
+    },
+    {
+      "kind": "encInput",
+      "pub": "8912eac2dbb6bf1bbb0d27ee664e29fb3de8133841980dbc478afb07c837db78b7a95c4cd788870ac0b2234f44526c65e24763644bd4043d2ee8f5b6b3bc8079",
+      "priv": "2a8c3f5d1b0e9743c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3",
+      "input": "x",
+      "pkgHex": "aca2a28386d5c82dee307eb938259938d447a46a4efcf37565892c936c85a7477471d5bb7e8b13a1a5f4472c46f102a6b3474703eca472f46605821ce261b3a37115d28e97e97e701898bbcfd0cf26b4ddcb86b202c7f8fa44a5fca3a0"
+    },
+    {
+      "kind": "encInput",
+      "pub": "8912eac2dbb6bf1bbb0d27ee664e29fb3de8133841980dbc478afb07c837db78b7a95c4cd788870ac0b2234f44526c65e24763644bd4043d2ee8f5b6b3bc8079",
+      "priv": "2a8c3f5d1b0e9743c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3",
+      "input": "0123456789abcdef0123456789abcdef",
+      "pkgHex": "52a9cc07428ec8aba9d84223ba1b852650b6e1c31e53ced51027831c94eeaea6c9119f8e662b5b4dca230e76eaafa28b8a46e12fd4af92f6da161e4e59d8447e687aef39740676d64fae1f3af51d832a0667bb6bb727b05aacc3355bea776397c1dd488af6f9fad77f81d186a18afb13e1aa13c005f118129f1eab10"
+    }
+  ],
+  "keystore": {
+    "scryptN8192Json": "{\"address\":\"0000000000000000000000000000000000000000\",\"crypto\":{\"cipher\":\"aes-128-ctr\",\"ciphertext\":\"dc6d138556fe288860d04e8d4324afee9ccf8f3682dd2ee9c35be69934513aa9\",\"cipherparams\":{\"iv\":\"0102030405060708090a0b0c0d0e0f10\"},\"kdf\":\"scrypt\",\"kdfparams\":{\"dklen\":32,\"iv\":\"0102030405060708090a0b0c0d0e0f10\",\"n\":8192,\"p\":1,\"r\":8,\"salt\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0\"},\"mac\":\"da17cf676b51135572654732112529c638b9ac39b3f2594377c39cebc01408e6\"},\"id\":\"dianshu-vectors\",\"version\":3}",
+    "pbkdf2Json": "{\"address\":\"0000000000000000000000000000000000000000\",\"crypto\":{\"cipher\":\"aes-128-ctr\",\"ciphertext\":\"15dd30e607279a2b920ce9759400dd17c14c38b6b960d8b0ba7d91ac857dda2c\",\"cipherparams\":{\"iv\":\"102030405060708090a0b0c0d0e0f101\"},\"kdf\":\"pbkdf2\",\"kdfparams\":{\"c\":1000,\"dklen\":32,\"iv\":\"102030405060708090a0b0c0d0e0f101\",\"prf\":\"hmac-sha256\",\"salt\":\"9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a0\"},\"mac\":\"777602243f7924f7de5c0d32b24693029440eca1cd7e87496683fc5aca9df744\"},\"id\":\"dianshu-vectors\",\"version\":3}",
+    "password": "P@ssw0rd-典枢测试",
+    "privHex": "2a8c3f5d1b0e9743c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3",
+    "web3StdJson": "{\"address\":\"b23e180691e413898b4ed218e887caaf9d1d0199\",\"crypto\":{\"cipher\":\"aes-128-ctr\",\"ciphertext\":\"99472f9a6d9cd61b2a03b952e1458f9e558dc0f6b015c9a38a68579976a52441\",\"cipherparams\":{\"iv\":\"9bcfb8b35a31e9c9e5eb47b3a11a8a9f\"},\"kdf\":\"scrypt\",\"kdfparams\":{\"dklen\":32,\"n\":4096,\"p\":6,\"r\":8,\"salt\":\"1e1eaa3e9a6bff00e5f689ac8d6e1a9da33302490c6bea485418ddce5a4e3dec\"},\"mac\":\"00441775440aadd897645e7f87e622beb21ac231b7e1302b7e159d14ffc9a518\"},\"id\":\"2f1e3d4c-5b6a-7988-9706-f5e4d3c2b1a0\",\"version\":3}"
+  },
+  "tx": {
+    "init": {
+      "fromAddress": "9abc8d7e6f5a4b3c2d1e0f1a2b3c4d5e6f7a8b9c",
+      "nonce": 7,
+      "gasPrice": 20000000000,
+      "gasLimit": 60000,
+      "contractAddress": "1388138813881388138813881388138813881388",
+      "chainId": 133,
+      "functionName": "requestOffChainSkey",
+      "dataOnChainHash": "aa11bb22cc33dd44ee55ff66aa11bb22cc33dd44ee55ff66aa11bb22cc33dd44",
+      "requestOnChainHash": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+      "resultOnChainHash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    "privHex": "60d61a1d92b26608016dba8cb8e8e96fd44d5dee0a0415a024657e47febcced8",
+    "signedHex": "0xf8cb078504a817c80082ea6094138813881388138813881388138813881388138880b864d80ef5ebaa11bb22cc33dd44ee55ff66aa11bb22cc33dd44ee55ff66aa11bb22cc33dd440102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff82012da0734cb8c8a8251a13cebd1755090f8acdf326f2cb5a0dab665ea6f6b6308a8cf4a01ad6b8ff254029b6c6a57add3fb4148c47143574758e1c766b3261fdcd8012cb"
+  },
+  "sealed": {
+    "sealedKeyPriv": "33c49ad264c7d3dc91cd3807dbf6d7d3d2b64f0d0a44e6b0e1c2d3a4b5c6d7e8",
+    "sealedKeyPub": "24e75518829455baca5bff6da238de4dffa020f8c35073c93839a3e3c15ee9751d8a45c5d5a252db169f5d303e894149a61322bab90f27e6209a8d29d500a619",
+    "sealedHex": "7c000000000000008df07a85aab3fcccea59143f4034778fead3c48942349f1fab2954d9ae03f6e3bdfd38a1a606f39b625853934e7bd65870dad579c3ef0e0b98f6aacff17cc82164224705947c796d1b7bd5733b90c2da200e26e85b234d7011f6d1006cd05983fb6a4454c3368e2884ce4754777f60ce18e48031d68272b5c949809690000000000000007c3c43cf12f78bfd22f9c113196ad2987102a19913a90f6226646341689f595a4ad39a795196f45baf326042f120a98e351df322445f907633c1798abfae48a091e4681be4a814738d92ce489987644681d179f9446cc783671b5073cba374ee02b94dcbb825f63b8d8bb87b510fd30e5c67b3308fd4efd1cbe8436f699bcbe347bddc349c4970c2143e3448e3d0a05e81000000000000004cb0a5795dd50fdb163432fb8b04cd93f9784a1a48e69745b862d1baaedad1454e36b580720ad1135d36634d336ae6907e466c3c8249e4048be0d0689f2206c0fcff7ce83e44cb04a87c66158c6d0b1e7d2658b256269a77976a5899f1a01e33141dcb216c371f950121870ab7c3bf0383e6e7b346c57f2475d71a2f96ad91d4b8",
+    "strippedHex": "7365636f6e6420626c6f636b20636f6e74656e747468697264",
+    "blocks": 3
+  },
+  "forward": {
+    "remotePub": "8912eac2dbb6bf1bbb0d27ee664e29fb3de8133841980dbc478afb07c837db78b7a95c4cd788870ac0b2234f44526c65e24763644bd4043d2ee8f5b6b3bc8079",
+    "localPriv": "60d61a1d92b26608016dba8cb8e8e96fd44d5dee0a0415a024657e47febcced8",
+    "otsPriv": "647f656aeaac025e081a1522b28f2fcac12946a40d7159a8a331eae4930723c2",
+    "pkgHex": "2b290ae227711d3b374b587e38763b75381bcbca009e20bdde1dac9c2614b5a7a9e39fcbbfcfaa3daa501d3002c20026a4267c76a0e31524a7de18a7ef78f60e5a0dcb4959fa4fe6c73f9fed784d7b6ac1b44dd3ce1e8fbd591a6082bf3b04a763b816f575784f23494bfedae0788fd9b6ca0b742d16a176f480544c"
+  },
+  "fixedIvEnc": {
+    "recvPub": "8912eac2dbb6bf1bbb0d27ee664e29fb3de8133841980dbc478afb07c837db78b7a95c4cd788870ac0b2234f44526c65e24763644bd4043d2ee8f5b6b3bc8079",
+    "ephPriv": "11c49ad264c7d3dc91cd3807dbf6d7d3d2b64f0d0a44e6b0e1c2d3a4b5c6d7e8",
+    "ephPub": "c4674a1cbf88240eb93f9a7266f02ede3f11537ad1441f0e722ab2cd84cba9eb4da01e914570eecfd3249e30f6f80b67bc068ab68351d820940e2c5ed7536a01",
+    "ivHex": "aabbccddeeff001122334455",
+    "prefix": 2,
+    "plainHex": "deadbeefcafebabe0011223344556677",
+    "pkgHex": "f98c33a4292b6b20c185a286d50b34acaabbccddeeff001122334455c4674a1cbf88240eb93f9a7266f02ede3f11537ad1441f0e722ab2cd84cba9eb4da01e914570eecfd3249e30f6f80b67bc068ab68351d820940e2c5ed7536a0146a677125bd7ed0c3cb17e258bf1a168",
+    "aesKey16": "59c00c746b846d4c2b0b7030106f0213"
+  },
+  "ecdsaSig": {
+    "priv": "60d61a1d92b26608016dba8cb8e8e96fd44d5dee0a0415a024657e47febcced8",
+    "pub": "731234931a081e9beae856318a9bf32ac3698ea8215bf74f517f8377cc6ba8740e28ed87c97d0ee8775bc83505867b0bc34a66adc91f0ea9b44c80533f1a3dca",
+    "msgHex": "68656c6c6f20776f726c64",
+    "sigHex": "9ad2cd7dc898440f68b7e72fecedc34ecd52bc43cda6ebe6604760e94fee239f6f5fb9dc500d70a02a79d9f6ffda57b315dcda5d85e6165744b7ac413325f1db1c"
+  }
+}

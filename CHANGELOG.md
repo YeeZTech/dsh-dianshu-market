@@ -1,0 +1,378 @@
+# CHANGELOG
+
+本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
+
+## [0.8.1] - 2026-12-01（组件行更名）
+
+### 调整 / Changed
+- 设置里的三行按用户定稿更名：数据市场 `dianshu` → **`dianshu-data`**、
+  数据安全柜 `dianshu-safe` → **`dianshu-safebox`**、知识库行保持
+  `dianshu-lib`。旧 id 在 ROW_ALIASES 中保留为兼容别名（profile 行未刷新
+  时仍能正确分支）；登录卡片行席位键同步为 `…#dianshu-data`。
+- locale 描述、README、USAGE（中英）、测试断言全部对齐新行名。
+
+### 真机冒烟（用户授权，2026-12-01）/ live smoke test
+- 用凭据库现网 token 直连 dsbox-api 冒烟：`/user/info`、`/user/balance`、
+  `/user/arrears/overview`、`/account/records/list`、`/order/query`、
+  `/pay/detail`、`/bill/download` 全部打通，信封 resultCode=200 语义确认。
+- 按抓包修正字段名：余额是 `accountBalance`（非 balance）；欠费总览是
+  `isArrears/creditLimit/isDangerous/inGrace/graceEndTime/isPaused/
+  owedInstances`；典枢号是 `authUserName`、手机是 `phone`。
+- `/bill/download` 无账单月份实测为 HTTP 404 + 空 body → 专门映射为
+  「该月无账单」。业务错误走 HTTP 200 + resultCode 400/404（订单/支付
+  不存在），信封解包已覆盖。
+- 流水行内字段仍未验证（该账户 0 条记录）；格式化器保持防御式取值。
+- 测试 289 项（+2：account 真机形状全渲染、bill 404 空 body）。
+
+## [0.8.0] - 2026-12-01（三组件定稿：安全柜落地、知识库留口子）
+
+按用户 2026-12-01 口述愿景（同一典枢账户、三包=三开关）重构组件分工。
+
+### 新增 / Added
+- **dianshu-safe 数据安全柜**（从占位变为可用，6 个 `dsbox_*` 工具）：
+  - `dsbox_account` 余额/欠费/资料汇总；`dsbox_records` 计费流水与支付详情；
+    `dsbox_order` 订单核验与申领文件；`dsbox_bill` 月度账单 PDF 落盘。
+    走 dsbox-api（`https://dsbox-api.dianshudata.com/api/`，信封 resultCode=200
+    为成功，防重放 `_t`），与主站共用同一 token。
+  - `dsbox_dv` 在买家命令服务器上编排官方 `dv` CLI（安全域/实例/白名单/审计/
+    导入导出）：只读子命令直跑，写操作需 `confirm=true`；两段式 `dv auth login`
+    （浏览器授权→粘回授权码）；`install` 走 apt（`deb [trusted=yes]
+    https://repo.yeez.tech stable main`，datasafebox-cmd-cli，amd64+arm64）。
+  - `dsbox_config` 查看通道就绪状态、保存 SSH 密码（record `dianshu/sshPassword`
+    / 环境变量 `DIANSHU_SSH_PASSWORD`，绝不回显）。
+- **lib/ssh-exec.js**：OpenSSH 密码注入执行器（SSH_ASKPASS_REQUIRE=force +
+  askpass 临时脚本，密码只进子进程 env/stdin，绝不进 argv/日志）；sudo 走
+  stdin；交互式登录会话跨工具调用存活（10 分钟惰性回收）；毁机命令黑名单兜底
+  （rm -rf /、mkfs、dd of=/dev/、fork bomb、shutdown/reboot、curl|sh 等）。
+- **市场组件新增 `dianshu_secure_usage`（第 13 个工具）**：同一 SSH 通道编排官方
+  `dianshu` CLI（status/install/login/orders/download/run）。下载语义按实测标注：
+  SL_PERMISSIVE 落 `.enc` 密文（解密仍走网页），SL_SECURED 落 `.sealed` 需
+  `dv instance import` 导入安全域实例。
+- 技能 `dianshu-safe`、`dianshu-usage`（dv/dianshu 命令手册，禁止编造子命令）。
+- Config 新增 `dsboxApiUrl` / `dsboxCmdHost` / `dsboxCmdUser`（均 volatile）。
+
+### 调整 / Changed
+- **dianshu-lib 知识库改为纯预留**：不注册工具、不显示登录卡片，激活仅记日志；
+  lib-client/lib-tools/卡片工厂等实现保留在仓库，待官方环境定版后一键恢复。
+- locale meta.description 重写为三组件新分工。
+
+### 测试 / Tests
+- 287 项（+49：ssh-exec 16、dsbox-client 9、dsbox-tools 11、secure-usage 12、
+  entry/manifest/skills 同步）。全部通过 stub 驱动，不碰真实网络。
+
+## [0.7.1] - 2026-12-01（修复：多组件行激活崩溃）
+
+### 修复 / Fixed
+- **组件行激活崩溃**：v0.7.0 用 `ctx.fiber.entry.id` 判断当前激活的是
+  哪一行，实测宿主并不保证暴露该字段 → 三行全部落进 market 分支，
+  第二、三行注册 `dianshu_login` 时抛「tool already registered」，
+  激活失败（`2 entries did not activate`）。激活失败还会污染后续的
+  profile 重载流程——更新其他插件时被迫先卸载典枢。
+  Entry-id probing was unreliable; component identity now comes from
+  each row's own `config.component` (the documented per-row contract).
+- cordis.patch.yml 三行各自写入 `config: {component: market|lib|safe}`。
+- 注册改为撞名安全：同名工具已存在时跳过并告警，绝不崩掉整行激活
+  （兜底旧 profile 未重装就升级代码的场景）。
+- Config 新增 `component` 字段（union 常量，非 volatile：改动重启该行
+  即生效）。测试 238 项（+4：config 优先、safe 空操作、撞名跳过、
+  未知值回落告警）。
+
+### 操作 / Action required
+- **只需重启 DSH**。本地目录安装是符号链接，组件行与行上的 config 在每次
+  启动时从包内 cordis.patch.yml 实时读取——实测 profile 里并没有典枢的
+  行快照（.dsh-market/pending-rows.json 为空、cordis.patch.yml 无典枢行）。
+  Restart only: rows are read live from the linked bundle's own patch file.
+- 此前「更新其他插件必须先卸载典枢」的连带故障源于典枢行激活失败污染了
+  重载流程；修复后更新其他插件不会再看到典枢的 did-not-activate 警告。
+
+## [0.7.0] - 2026-11-30
+
+### 新增 / Added
+- **组件化拆分**：一个包在设置里拆为三行——`dianshu` 数据市场（12 工具）、
+  `dianshu-lib` 知识库（6 个 dianshu_lib_* 工具，test-lib/knowhere 测试环境）、
+  `dianshu-safe` 数据安全柜（占位，激活为空操作）。各行可独立启停。
+  One package, three component rows; independent enable/disable.
+- **知识库组件**：全自动登录（独立凭据 knowhere 会话，与主站 token 分库存储）、
+  库列表（我的/公开）、词元检索（命中才计费，topK 钳 50）、文档/切片浏览、
+  用量与计费流水（逐段降级）、MCP 接入配置生成（含凭据内嵌警示）。
+  上游为测试环境且无接口文档，格式化全部防御式：未知结构降级为精简 JSON 回显。
+- **配置项扩充**（全部 volatile，改完即生效）：
+  `outputDir` 默认改为 `~/Downloads/dianshu-market`（旧目录台账扫描兼容）；
+  `apiDataKeep` 数据 API 结果留档开关（默认开）；
+  `downloadPollTimeoutMs` 链上发布等待上限（默认 10 分钟）；
+  `libBaseUrl` 知识库站点地址。
+- 内置技能 `dianshu-kb`（第 4 个）；设置页知识库登录卡片（独立桥
+  `/api/dianshu-lib-bridge/*`，同一套 origin/loopback 守卫）。
+- 测试 234 项（新增 lib-client 9、lib-tools 18、双凭据隔离、lib 桥、
+  组件行分支、playwright lib 变体等）。
+
+### 注意 / Notes
+- **需要卸载后重新安装**：组件行在安装时写入 profile，热重载不会新增行。
+- 知识库上游响应结构未官方承诺，字段以实测为准；工具遇到未知形态会
+  回显精简 JSON 而不是猜字段。
+
+## [0.6.2] - 2026-11-30（线上实测两处修正）
+
+- 修复（已购 API 查询 401）：data-api 子网关鉴权此前照抄上游的
+  「空 token 头 + 完整浏览器 cookie 集」——但插件只持有 localStorage
+  的 token、没有全套 cookie，单 cookie 通道线上 401。改为
+  **真值 token 头 + Cookie 双通道**（任一被识别即通过，与主站鉴权同源）。
+- Fix (purchased-API list 401): gateway auth now sends the REAL token header
+  plus the Cookie fallback. The upstream empty-header path relies on a full browser
+  cookie set the plugin never holds.
+- 修复（登录弹两个窗口）：authorize 授权页签不再预开——只开【一个】站点
+  窗口；站点凭证在 60 秒内迟迟没出现时，才补开授权码页签做兜底
+  （同一浏览器上下文，登录态还在，打开即出码）。
+- Fix (two browser windows): the authorize tab is opened lazily — normally
+  you now see exactly ONE window; the code-fallback tab only appears if no
+  site credential shows up after 60s.
+- 测试 197 全绿（新增延迟开页签与双通道鉴权用例）。
+
+## [0.6.1] - 2026-11-30（线上实测驱动的下载修复）
+
+- 修复（P0，用户实测「未找到任务 P…」）：pipeline 查任务后按
+  `{data:[…]}` 再取一层，而 `client.listTasks` 的真实契约是**已解包的数组**
+  （内部已 `unwrap().data`）——双重解包永远拿到空表。改为数组下标，
+  并把测试替身从错误的对象形状改成与真实现同形状（错误替身正是
+  该 bug 的掩护者，教训⑥的契约版）。
+- Fix (P0): the pipeline double-unwrapped `listTasks` (real contract is the
+  unwrapped array), so every download failed with "task not found" after
+  KMS/keystore succeeded. Test double corrected to the real shape.
+- 线上探针实证：过期 token 的接口返回 = HTTP 200 + 信封 resultCode 401
+  「失败,用户未登录或登录失效」（0.6.0 的双路过期识别按此设计）；
+  公开 GraphQL 首页推荐真实打点通过（22 个板块，信封解析一致）。
+- Live probes: expired-session envelope shape confirmed; public homepage
+  GraphQL verified end-to-end against the real API.
+
+## [0.6.0] - 2026-11-30（线上协议全面回归修复）
+
+- 修复（P0，下载报错直接原因）：pipeline/chain 两处把 **async 的 token getter
+  当同步用**——`"jwt": client.getToken()` 拼出 `[object Promise]`，Vault 报
+  「compact JWS format must have three parts」。全部补 await；测试替身同步
+  改成返回 Promise 的真异步形状（假替身是这类 bug 的温床）。
+- Fix (P0): un-awaited async token getters produced `[object Promise]` JWTs.
+- 修复（P0，call_api）：uniqueApiId 改从 **API 详情** 解析
+  （`detail.uniqueApiId || detail.apiCode`）——已购列表项根本没有这个字段；
+  method 缺省按详情 requestMethod（1=GET 其余 POST，零值按 POST）；
+  query/body 合并为单一 params（同键 body 覆盖 query，对象值 JSON 序列化）。
+- Fix (P0): call_api resolves uniqueApiId from the API detail (list items lack
+  the field), derives default method from detail, merges query/body into one
+  Single merged params map.
+- 新功能：call_api 结果落盘（`{outputDir}/api-data/
+  {名称}_{时间戳}.json`，双层 JSON 解包 + 2 空格缩进，写失败仅告警；
+  返回全文不再截断 20000 字符。
+- New: call_api results persist to `{outputDir}/api-data/*.json`;
+  full text returned, no 20000-char clipping.
+- 下载目录规整：默认落 `{outputDir}/downloads/`（显式 outputDir 参数原样
+  使用）；workspace 台账扫描兼容新旧目录。
+- Downloads now default to `{outputDir}/downloads`.
+- 登录捕获优先级修正：站点 **cookie token 最权威**，其次
+  localStorage，授权码兑换只在超时后作兜底——避免把 Casdoor access_token
+  存成站点 token 导致 KMS 401。
+- Login capture priority: site cookie token first, localStorage second,
+  auth-code exchange only as post-timeout fallback (site token is what KMS
+  accepts).
+- 密封下载改流式：响应体流式写临时文件 + 分块流式解密（unsealToFile），
+  大文件不再整读内存；仅接受 200/206。
+- Sealed download streams to disk (no full arrayBuffer), accepts 200/206 only.
+- 错误语义全面规整：未登录/过期一律 **抛错** 且带统一中文前缀
+  （查询订单失败: / 调用 API 失败: / 下载失败: …）；过期判定同时识别
+  HTTP 401/403 与信封 resultCode 401「未登录或登录失效」（线上探针实证）。
+- Error semantics: not-logged-in/expired now throw with exact Chinese
+  prefixes; expiry detection covers both HTTP 401/403 and envelope
+  resultCode 401 (verified against the live API).
+- 数据 API 网关鉴权修正：`/api/getBuyerApi`、`/api/detail` 改发
+  `token: <t>` + `Cookie: token=<t>` 双通道，真实调用端点本就无登录态。
+- Data-API gateway auth: real token header + Cookie fallback.
+- 其他：链上状态查询 fail-closed（非 100 抛「检查链上状态失败」）、
+  publishStatus 语义修正（0 才发交易、3 直接失败）、fetchTask 无条件查封装
+  私钥（额外记 warning）、KMS 响应截断 200→1000 并区分缺字段
+  文案、client 超时覆盖响应体解析、strict 非 200 一律报错、keystore scrypt
+  maxmem 动态上限、crypto 注释字节数勘误、dianshu_apis 描述加防编造护栏。
+- Misc: chain status fail-closed, publishStatus 0/3 semantics, unconditional
+  sealed-private-key fetch, KMS error wording, timeout spans body parse,
+  dynamic scrypt maxmem, comment fixes, apis description guardrail.
+- 测试：196 项全绿（新增 call_api 新契约、下载目录、网关头、JWT 预检、
+  信封 401、流式解密、授权码兜底时序等回归用例）。
+- Tests: 196 green (new contracts above all covered).
+
+## [0.5.2] - 2026-11-30（修复 + 新功能：授权码 PKCE 登录链路）
+
+- 修复（装用失败 #7，决定性）：index.js 曾把凭据缝写成 `get credentials()`
+  属性名，token-store 解构的是 `getCredentials`——缝永远拿不到，所有绑定
+  （卡片/对话/浏览器登录）统一报「当前宿主没有凭据存储能力」。改为
+  `getCredentials: () => ctx.get("credentials")`，并加接线回归测试
+  （假缝 modifyRecord/deleteRecord 必须被调用）。
+- Fix (install failure #7, decisive): the credentials seam was passed under
+  the wrong key, so every bind path reported "no credential storage".
+- 新功能：官方 SSO（Casdoor）授权码登录链路（lib/oauth.js，PKCE S256 免
+  client_secret）。浏览器登录现在优先导航到带 code_challenge 的 authorize
+  页（state=cliCallback，授权码直接显示在页面上），三条捕获链路：
+  回调 URL ?code= → 页面「授权码: …」→ 站点 localStorage token 兜底；
+  授权码经 /api/login/oauth/access_token + code_verifier 兑换，一次性码
+  不重试，兑换失败自动降级继续等 localStorage。
+- New: auth-code (PKCE) capture in the automated browser login, mirroring
+  the official CLI flow; localStorage stays as fallback.
+- 测试：oauth.test.mjs 10 例；playwright-login.test.mjs 重写为按轮回放
+  url/text/token 的替身，新增码捕获/兑换失败降级/authorize 回退 3 例。
+- 文档：USAGE/README 登录一节补充授权码链路说明。
+
+## [0.5.1] - 2026-11-30（修复：浏览器登录打开 404 协助页）
+
+- 修复：点击「浏览器登录」后系统浏览器打开
+  `dianshudata.com/dsh-login?port=…&state=…` 显示站点 404 页、流程空等
+  超时。根因：典枢站是 SPA，任意路径都返回 HTTP 200 壳页，协助页探测
+  无法区分「/dsh-login 已上线」与「客户端路由 404」。
+- 变更：回环协助页流程改为默认关闭（`browserLogin` 新参数
+  `helperPage=false`）；主路径直接走本机浏览器窗口全自动登录
+  （playwright 链路），不再依赖站点配合。
+- 新增：配置项 `helperPage`（volatile，默认关）——站点真正部署
+  /dsh-login 协助页后，可在设置里开启回环回调登录。
+- 接线：工具与插件页卡片共用同一个 `loginImpl` 包装，调用时实时读取
+  `helperPage` 配置。
+- 测试：回环用例显式 `helperPage:true`；新增默认路径用例（断言不探测
+  站点、不开系统浏览器、继承取消信号）；176/176。
+
+## [0.5.0] - 2026-11-30（全自动登录：不再需要 F12 复制 token）
+
+- 新增：插件页登录卡片主按钮「浏览器登录（推荐）」——点一下自动打开本机
+  Chrome/Edge 窗口（全新临时 profile，不碰日常浏览器数据），用户在窗口里
+  正常登录（微信扫码/密码均可），插件轮询页面 localStorage 取回 token，
+  验证绑定后自动关窗。全程零复制；等待上限 5 分钟，可取消。
+- 新增：`lib/playwright-login.js`（playwright-core 驱动，通道依次试
+  chrome→msedge；无浏览器/依赖缺失给可读错误），`browserLogin` 在站点
+  （0.5.1 起回环协助页流程默认关闭，需配置 helperPage 显式开启。）
+- 新增：桥路由 `POST /api/dianshu-bridge/browser-login`
+  （action start|status|cancel，进程内单例后台流程；运行中 start 幂等；
+  cancel 后迟到 token 丢弃不入库；成功走与 bind 相同的先存后验回滚）。
+- 变更：`dianshu_login(action="browser")` 描述与错误文案改为全自动口径，
+  新增 playwright-missing/no-browser 软引导；手动贴 token 降级为备用路径
+  （卡片与工具都保留）。
+- 依赖：新增唯一真实运行时依赖 `playwright-core`（纯 JS，不含浏览器
+  二进制，约 8MB）；本地目录安装需 `npm install` 一次。
+- 文档：README/USAGE 登录章节重写为「方式 0 浏览器按钮 → 方式 1 对话 →
+  方式 2 手动备用」；locale 描述同步。
+- 测试：新增 playwright-login 10 例、browser-login 兜底 2 例、桥
+  browser-login 6 例（含 cancel 竞态）；175/175。
+
+## [0.4.2] - 2026-11-30（登录卡片渲染成空框的修复）
+
+- 修复：v0.4.0 起卡片位置只剩一条空框。根因：`h = jsxRuntime.jsx` 却按
+  `createElement` 习惯传可变 children——真 React 的 `jsx(type, props, key)`
+  会静默丢弃第 3 个及之后的参数，`ds-card` 内所有子节点（标题/输入框/按钮）
+  全部丢失，只剩带边框的空 div。测试 stub 此前不校验 children 所以漏网。
+- 改法：`h` 改为显式把多余参数收拢进 `props.children` 再调 jsx；
+  `test/browser.test.mjs` 新增子树断言（detail 态必须数到 input/button，
+  函数组件就地展开），此类 children 丢失今后必红。
+- 注：v0.4.1 的 renderer inject 声明保留（ctx.slots 来源，无害且更稳）。
+
+## [0.4.1] - 2026-11-30（登录卡片不渲染修复）
+
+- 修复：v0.4.0 插件页登录卡片不出现（详情页只剩一条空框）。根因：
+  `package.json` 的 `dsh.client.inject` 缺 `@deepseek-ai/dsh-client-ui-renderer`
+  ——`ctx.slots` 这个客户端 seam 由它提供；缺失时宿主客户端 apply 直接失败，
+  两个座位从未注册。对照先例：dsh-free-search 与 dsh-connect-trae 的
+  inject 列表均含 renderer。
+- 加固：`lib/browser.js` apply 增加 `ctx.slots` 缺失守卫——console.error
+  留痕后安静退出，不再向宿主抛穿；新增 browser/manifest 回归测试（158 例）。
+
+## [0.4.0] - 2026-11-30（插件页登录卡片 + DETAIL 声明修复）
+
+- 新增：**DSH 插件详情页内嵌「典枢登录」卡片**（浏览器 bundle `lib/browser.js`，
+  经 `plugins.bundle.config` / `plugins.row.config` 两个座位挂载）：
+  显示登录态（昵称 + token 掩码），粘贴 token 一键绑定，退出登录，
+  打开典枢网站快捷链接；折叠态在插件行显示一行状态。
+- 新增：`lib/web-api.js` 设置页服务端桥 `/api/dianshu-bridge/{status,bind,logout}`：
+  POST-only、跨站/Origin/回环三重守卫；绑定沿用「先存后验、失败回滚」守护；
+  status 校验失败只标 stale 不清凭据（防断网误登出）。
+  `webServer` 缝走延迟 `ctx.inject`——无头宿主照常激活。
+- 修复：插件页红字「插件声明的详细介绍文件无效」——宿主规范里
+  `meta.detail` 必须是**文件路径**（`docs/DETAIL.md` / `docs/DETAIL.zh.md`，
+  内容为一行预览图 `![preview](preview.svg)`），0.3.x 误把长文本塞进了
+  locale；功能说明改放 `meta.description`，预览图为无文字自包含 SVG。
+- 测试：新增 `test/web-api.test.mjs`（15 例，含守卫与回滚）、
+  `test/browser.test.mjs`（5 例，加载协议/座位/渲染冒烟）；
+  entry 测试补 `ctx.inject` 替身与无头宿主负例。`npm test` 156 全绿。
+
+## [0.3.3] - 2026-11-30（技能名平名化 + provider 自校验）
+
+- 修复：嵌套技能用了 `dianshu-market/login` 这类斜杠名，宿主规则是
+  `/^[a-z0-9]+(?:-[a-z0-9]+)*$/` 且 ≤64（镜像 dsh-mnemon-source-skills 校验），
+  provider 返回非法名会让宿主**每轮**报错刷屏，只能关插件。
+- 技能改名：`dianshu-market/login` → `dianshu-login`，
+  `dianshu-market/search` → `dianshu-search`（目录结构不变，交叉引用同步）。
+- 加固：`PackageSkillProvider.list()` 自带名字守卫——非法名跳过并留日志，
+  绝不再把脏候选递给宿主；新增临时目录负例测试。`npm test` 135 全绿。
+
+## [0.3.2] - 2026-11-30（宿主 logger 形状修复）
+
+- 修复：`apply()` 里把宿主 `ctx.logger` 的返回值当可调用函数用——真实宿主
+  返回的是**带 `.info/.warn/.error` 方法的对象**（两态：工厂/本体），
+  装用即 `TypeError: log is not a function`。
+- 新增 `lib/log.js`：日志适配器（复刻 dsh-plugin-wallpaper-engine 先例），
+  两态兼容 + console 镜像兜底 + 激活里程碑日志。
+- 测试基建：`entry.test.mjs` 假 ctx 的 logger 改为忠实的「方法对象」形状，
+  新增老宿主形态（logger 即对象）与未接线形态（undefined）两组回归。
+  `npm test` 134 项全绿。
+
+## [0.3.1] - 2026-11-30（schema DSL 本地校验）
+
+- 修复：`dianshu_call_api` 的 `query`/`body` 对象参数缺
+  `additionalProperties`——宿主 DSL 要求 object 节点**显式**声明开放度
+  （`dsh-tools/src/schema.ts:368`），此前装用即 `JsonSchemaError`。
+- 新增 `lib/schema-dsl.js`：宿主工具 schema 编译规则的本地复刻，
+  **收集全部违规**（宿主首错即抛，本地一次看全）。
+- 测试基建升级：`pretest` 生成的 dsh-tools 替身 `defineTool` 现在会跑
+  该校验器；新增 `test/schema-dsl.test.mjs`（正/负 8 组用例）；
+  `tools.test.mjs` 白名单同步。`npm test` 132 项全绿。
+
+## [0.3.0] - 2026-11-30（浏览器跳转登录）
+
+- `dianshu_login` 新增 `action="browser"`：本机起回环回调服务（127.0.0.1 随机端口 +
+  一次性 state），打开系统默认浏览器跳转站点协助页，用户在浏览器里登录后 token
+  自动回到插件并验证存储。协助页未上线/打开失败/超时均给出软文案并回退手动绑定。
+- `lib/browser-login.js` 新模块 + 7 项单测（假协助页闭环）；bind 路径与 browser
+  共用「先存后验、失败回滚」守护。
+- 注：全自动体验需典枢网页端上线 ~30 行的 `/dsh-login` 协助页（前端小改，
+  见 docs/USAGE.md 附注）；插件侧已就绪，页面上线即生效，无需更新插件。
+- 向量生成器移出插件仓库（fixture 独立维护），
+  fixtures 出处见 `test/fixtures/README.md`。
+- 修复：`Config.requestTimeoutMs` 误用 `z.number().integer()`——宿主 schemastery
+  无 `.integer()`，导致装用即 `failed to import`。改为 `z.natural().min(1000)`。
+- 测试基建：新增 `scripts/test-host-setup.mjs`（pretest），schemastery 替身升级
+  为软链宿主 profile 真包，此类「替身宽容、宿主崩」的 API 误用从此当场暴露。
+
+## [0.2.0] - 2026-11-30（M1+M2+分析）
+
+- 新增 `dianshu_call_api`：已购数据 API 直连调用（ECDH + AES-GCM 加密通道，
+  逐字节回归验证）。
+- 新增 `dianshu_download`：密封数据文件下载 + 本地解密
+  （KMS keystore 口令、封装密钥解密、链上授权自动发起与轮询、逐块 AES-GCM）。
+- 新增数据分析三件套（纯本地，零依赖上传）：
+  `dianshu_data_inspect`（格式/列画像/预览）、
+  `dianshu_data_analyze`（内存 SQLite 只读 SQL）、
+  `dianshu_workspace`（下载台账与工作区管理）。
+- 配置新增 `outputDir`（热更新）。
+- 测试 64 → 118 项（加密向量、下载管线、SDK 往返、分析、工具行为全覆盖）。
+- Docs: README/DETAIL/USAGE 同步 v0.2；双语 locale 更新。
+
+## [0.1.0] - 2026-11-30（M0）
+
+### Added
+- 7 个只读工具：`dianshu_login`（绑定/状态/退出）、`dianshu_account`、
+  `dianshu_transactions`、`dianshu_search`（market/recommend/mine）、
+  `dianshu_dataset`、`dianshu_orders`、`dianshu_apis`（列表/详情）。
+- token 凭据存储：DSH credentials 记录（`dianshu/token`）→ 引用
+  （`DIANSHU_TOKEN`）→ 环境变量 三层解析，绑定即验证、失败回滚。
+- 内置技能 `dianshu-market`（含 login / search 子技能），经
+  `ctx.skills.registerProvider` 随包发布。
+- 设置项（volatile，改后不重启即生效）：`apiUrl`、`requestTimeoutMs`。
+- 中英文 locale（meta.title/description/detail）、双语 README、
+  使用手册（docs/USAGE*.md）、插件详情页（docs/DETAIL.md）。
+- 单元测试 57 项（client / format / token-store / tools / skills / manifest），
+  `npm test` 零依赖可跑。
+
+### 规划中（未实现，勿在文案里宣称）
+- M1 `dianshu_call_api`（加密数据 API 直连，secp256k1/ECDH 管线）
+- M2 `dianshu_download`（密封文件下载 + 解密）
+- M3 扫码登录（浏览器自动化）与设置页登录卡片
