@@ -63,6 +63,7 @@ test("行级 locale/icon 导出齐备（设置页三行各显示各的标题）"
   for (const sub of ["market", "kb", "safe"]) {
     assert.ok(pkg.exports[`./${sub}/locale/*.json`], `exports 缺 ./${sub}/locale/*.json`);
     assert.ok(pkg.exports[`./${sub}/icon`], `exports 缺 ./${sub}/icon`);
+    assert.equal(pkg.exports[`./${sub}/client`], "./lib/browser.js", `exports 缺 ./${sub}/client（宿主按行模块名取客户端脚本）`);
     for (const lang of ["zh", "en"]) {
       const p = join(ROOT, "rows", sub, "locale", `${lang}.json`);
       assert.ok(existsSync(p), `缺 ${p}`);
