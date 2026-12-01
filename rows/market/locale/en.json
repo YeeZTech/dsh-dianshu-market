@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Dianshu Marketplace",
+    "description": "Browse dianshudata.com: search datasets, check orders/wallet/purchased APIs, download & locally decrypt sealed files, call purchased data APIs (results archived under api-data/), and inspect/analyze data with the built-in SQLite engine. Sign-in is fully automated — click the browser button or just ask; credentials are captured for you, zero copy-paste. 12 tools; decryption runs fully local and the crypto pipeline is verified against real byte fixtures; the token lives in the DSH credential store and never enters chat logs."
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Dianshu Data Safe-box",
+    "description": "Secure, controlled data usage: check DSBox balance, billing records, orders and monthly bill PDFs; operate dv security domains and instances on your command server (domain/instance/audit…; writes require confirm); and orchestrate the official dianshu CLI to pull purchased data from the server. Shares the main-site token; the SSH password is stored separately and never echoed; commands run through an allow-list with a deny-list backstop. 7 tools."
+  }
+}

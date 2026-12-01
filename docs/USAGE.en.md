@@ -130,11 +130,13 @@ one-time setup.
   official test environment is not finalized; activation registers no tools
   or cards. The implementation stays in the repo for a later restore.
 
-Upgrade note: since v0.7.1 the component identity lives in each row's config.
-Since v0.8.1 the rows are named `dianshu-data` / `dianshu-safebox` /
-`dianshu-lib` (old ids still accepted as fallback). Local-directory installs
-are symlinks, so a **DSH restart is enough** (no reinstall); updating other
-plugins is no longer blocked by failed Dianshu activations.
+Upgrade note: since v0.9.0 the component rows are **subpath entries**
+(`dsh-dianshu-market/market` etc.) and row info is written into the
+profile at install time — **uninstall, then reinstall** this plugin once;
+a restart alone will not refresh the rows. After reinstalling, each row
+carries its own name, icon and config fields (row ids are unchanged, so
+toggle states survive). Day-to-day code edits still apply via the
+symlinked checkout with just a DSH restart.
 
 ## 4. Analysis: profiling and SQL
 

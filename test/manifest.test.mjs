@@ -1,13 +1,13 @@
 /**
  * 打包清单一致性测试：package.json / cordis.patch.yml / locale / icon
  * 这些是「安装即坏」级错误的第一道闸（文件漏打包、locale JSON 语法错、
- * patch id 与名字不齐等）。
+ * patch 行名与 exports 不齐等）。
  * Packaging manifest tests — catches install-breaking mistakes:
- * files[] gaps, malformed locale JSON, patch/name mismatches.
+ * files[] gaps, malformed locale JSON, patch/exports mismatches.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,25 +31,62 @@ test("package.json 基本形态：ESM + 顶层 exports + 宿主包零 runtime de
   }
 });
 
-test("dsh.bundle.patch 指向存在的文件且 id 一致", () => {
+test("dsh.bundle.patch：v0.9.0 子路径行名 + exports 一一对应", () => {
   const patchRel = pkg.dsh?.bundle?.patch;
   assert.ok(patchRel, "dsh.bundle.patch 必填");
   const patch = readFileSync(join(ROOT, patchRel.replace(/^\.\//, "")), "utf8");
-  // patch 里声明的入口 id/name 与包名对齐（bundle 市场按 name 安装）。
-  // Entry id/name in the patch must align with the package name.
-  assert.ok(patch.includes(`name: '${pkg.name}'`) || patch.includes(`name: ${pkg.name}`), "patch name 应等于包名");
-  // v0.7.1：三个组件行必须各自带 config.component（身份不靠 entry.id 探测）。
-  // Each component row carries its own config.component identity.
-  assert.ok(/component:\s*market/.test(patch), "market 行要有 config.component");
-  assert.ok(/component:\s*lib/.test(patch), "lib 行要有 config.component");
-  assert.ok(/component:\s*safe/.test(patch), "safe 行要有 config.component");
+  // 行 name = 包名/子路径；子路径必须在 exports 里有入口（安装即解析，
+  // 缺入口 = 三行全部激活失败——这是重构后最致命的清单错误）。
+  // Row names are subpath specifiers; each MUST have an exports entry,
+  // otherwise activation fails at import time for every row.
+  const names = [...patch.matchAll(/name:\s*'([^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual(names, [
+    `${pkg.name}/market`,
+    `${pkg.name}/kb`,
+    `${pkg.name}/safe`,
+  ], "三行应指向 /market /kb /safe 子路径");
+  for (const n of names) {
+    const sub = n.slice(pkg.name.length); // "/market" 等
+    assert.ok(pkg.exports[`.${sub}`], `exports 缺 .${sub} 入口`);
+    assert.ok(existsSync(join(ROOT, pkg.exports[`.${sub}`])), `入口文件缺失：${pkg.exports[`.${sub}`]}`);
+  }
+  // 身份不再靠 config.component（子路径模块本身就是身份）。
+  // No discriminator config needed — the subpath module IS the identity.
+  assert.ok(!/component:/.test(patch), "patch 不应再写 config.component");
   assert.equal((patch.match(/- id:/g) || []).length, 3, "三行组件");
 });
 
+test("行级 locale/icon 导出齐备（设置页三行各显示各的标题）", () => {
+  // 宿主按 <子路径>/locale/*.json 与 <子路径>/icon 解析行级元数据
+  // （readPluginMeta 实测支持子路径 specifier）。
+  // The host resolves per-row locale/icon from the subpath specifier.
+  for (const sub of ["market", "kb", "safe"]) {
+    assert.ok(pkg.exports[`./${sub}/locale/*.json`], `exports 缺 ./${sub}/locale/*.json`);
+    assert.ok(pkg.exports[`./${sub}/icon`], `exports 缺 ./${sub}/icon`);
+    for (const lang of ["zh", "en"]) {
+      const p = join(ROOT, "rows", sub, "locale", `${lang}.json`);
+      assert.ok(existsSync(p), `缺 ${p}`);
+      const j = JSON.parse(readFileSync(p, "utf8"));
+      assert.ok(j.meta?.title?.length, `${sub}/${lang} 缺 meta.title`);
+      assert.ok(j.meta?.description?.length, `${sub}/${lang} 缺 meta.description`);
+    }
+    const iconRel = pkg.exports[`./${sub}/icon`].replace(/^\.\//, "");
+    const icon = join(ROOT, iconRel);
+    assert.ok(existsSync(icon), `行图标缺失：${iconRel}`);
+    assert.ok(statSync(icon).size <= 256 * 1024, `行图标超 256KiB：${iconRel}`);
+    assert.match(readFileSync(icon, "utf8"), /<svg/);
+  }
+  // 三行标题必须互不相同——用户实错：三行显示一模一样的标题+描述。
+  // Titles must differ; the identical-rows display was the user-reported bug.
+  const zh = ["market", "kb", "safe"].map((s) =>
+    JSON.parse(readFileSync(join(ROOT, "rows", s, "locale", "zh.json"), "utf8")).meta.title);
+  assert.equal(new Set(zh).size, 3, `三行 zh 标题需互异：${zh.join(" / ")}`);
+});
+
 test("files[] 覆盖运行时所需全部文件（本地目录安装同理）", () => {
-  // 入口和 lib/、skills/、locale/、icon、patch 必须打进包或目录可枚举。
+  // 入口、rows/、lib/、skills/、locale/、icon、patch 必须打进包或目录可枚举。
   // Everything the host loads at runtime must be listed in files[].
-  const need = ["index.js", "lib", "skills", "locale", "icon.svg", pkg.dsh.bundle.patch.replace(/^\.\//, "")];
+  const need = ["index.js", "rows", "lib", "skills", "locale", "icon.svg", pkg.dsh.bundle.patch.replace(/^\.\//, "")];
   for (const n of need) {
     assert.ok(pkg.files.includes(n) || existsSync(join(ROOT, n)), `files[] 缺 ${n}`);
     assert.ok(existsSync(join(ROOT, n)), `磁盘缺 ${n}`);
@@ -65,12 +102,48 @@ test("icon：SVG 且在 256KiB 限额内，路径以 ./ 开头且在包内", () 
   assert.match(readFileSync(p, "utf8"), /<svg/);
 });
 
-test("locale zh/en：合法 JSON 且含 meta.title/description", () => {
+test("locale zh/en：合法 JSON，含 meta.title/description，且不再声明 meta.detail", () => {
+  // v0.9.0：详情页改走 README 兜底（宿主规则：locale 不写 detail 时
+  // 读包 README；Archive Manager 同款）。meta.detail 若指向不存在的
+  // 文件会直接显示「详细介绍文件无效」。
+  // No meta.detail → host falls back to README (Archive-Manager pattern);
+  // a dangling detail path renders the invalid-file error the user saw.
   for (const lang of ["zh", "en"]) {
     const j = JSON.parse(readFileSync(join(ROOT, "locale", `${lang}.json`), "utf8"));
     assert.ok(j.meta?.title?.length, `${lang} 缺 meta.title`);
     assert.ok(j.meta?.description?.length, `${lang} 缺 meta.description`);
-    assert.ok(j.meta?.detail?.length, `${lang} 缺 meta.detail（详情页）`);
+    assert.equal(j.meta?.detail, undefined, `${lang} 不应再声明 meta.detail`);
+  }
+});
+
+test("README 详情兜底：双语 README 存在、有 hero 图、体量在 detailMaxBytes 内", () => {
+  // detail 兜底读 README.md / README.en.md，上限 pluginManager.detailMaxBytes
+  // =1MiB；hero 图必须走相对路径 docs/preview.svg（宿主 detailImage 路由）。
+  // README fallback for the detail page; hero image via relative docs path.
+  for (const name of ["README.md", "README.en.md"]) {
+    const p = join(ROOT, name);
+    assert.ok(existsSync(p), `缺 ${name}`);
+    const src = readFileSync(p, "utf8");
+    assert.ok(src.length < 1024 * 1024, `${name} 超 1MiB 上限`);
+    assert.match(src, /!\[[^\]]*\]\(docs\/preview\.svg\)/, `${name} 应有 hero 图 docs/preview.svg`);
+    assert.match(src, /^#\s+\S/m, `${name} 应有一级标题`);
+    // 参考对象的共同点：分节特性介绍，而不是只有一张图。
+    // Sectioned feature content, not just a picture.
+    assert.ok((src.match(/^#{2,3}\s+/gm) || []).length >= 5, `${name} 分节太少（详情页会显得简陋）`);
+  }
+  const svg = join(ROOT, "docs", "preview.svg");
+  assert.ok(existsSync(svg), "缺 docs/preview.svg");
+  const body = readFileSync(svg, "utf8");
+  assert.match(body, /<svg[^>]*viewBox/i, "preview.svg 需要 viewBox");
+  // 规范硬约束：无 text/样式脚本/动画（宿主校验）。
+  // Spec: no text, fonts, scripts, stylesheets, animation.
+  assert.doesNotMatch(body, /<text|<style|<script|@import|<animate/, "preview.svg 含禁用元素");
+});
+
+test("废弃的 DETAIL 声明文件已移除", () => {
+  // meta.detail 不再使用；docs/DETAIL*.md 留着只会误导维护者。
+  for (const gone of ["docs/DETAIL.md", "docs/DETAIL.zh.md", "DETAIL.md"]) {
+    assert.ok(!existsSync(join(ROOT, gone)), `${gone} 应删除（详情页走 README 兜底）`);
   }
 });
 
@@ -96,18 +169,26 @@ test("dsh.client：inject 必须含 renderer（ctx.slots 的来源），platform
   assert.ok(client.inject.includes("@deepseek-ai/dsh-client-ui-plugin-manager"));
 });
 
-test("cordis.patch.yml：v0.7.0 三组件行且 id 唯一", () => {
+test("cordis.patch.yml：三组件行 id 唯一且与 v0.8.1 命名一致", () => {
+  // id 保持稳定（profile 开关状态按 id 记忆）；name 才是子路径。
+  // Row ids stay stable across the rename (toggles are keyed by id).
   const patch = readFileSync(join(ROOT, "cordis.patch.yml"), "utf8");
   const ids = [...patch.matchAll(/-\s+id:\s*([\w-]+)/g)].map((m) => m[1]);
   assert.deepEqual(ids, ["dianshu-data", "dianshu-lib", "dianshu-safebox"]);
-  const names = [...patch.matchAll(/name:\s*'([^']+)'/g)].map((m) => m[1]);
-  assert.ok(names.every((n) => n === pkg.name), "每行 name 都指本包");
 });
 
-test("Config 新字段有默认值语义（apiDataKeep/downloadPollTimeoutMs/libBaseUrl 在 index.js 声明）", () => {
-  const src = readFileSync(join(ROOT, "index.js"), "utf8");
-  for (const field of ["apiDataKeep", "downloadPollTimeoutMs", "libBaseUrl", "outputDir"]) {
-    assert.ok(src.includes(`${field}:`), `Config 缺 ${field}`);
+test("组件配置字段各归各行（v0.9.0：market/kb/safe 独立 Config）", () => {
+  const market = readFileSync(join(ROOT, "rows/market/index.js"), "utf8");
+  const kb = readFileSync(join(ROOT, "rows/kb/index.js"), "utf8");
+  const safe = readFileSync(join(ROOT, "rows/safe/index.js"), "utf8");
+  for (const field of ["apiDataKeep", "downloadPollTimeoutMs", "outputDir", "helperPage"]) {
+    assert.ok(market.includes(`${field}:`), `market Config 缺 ${field}`);
   }
-  assert.ok(src.includes('path.join(os.homedir(), "Downloads", "dianshu-market")'), "输出目录默认 dianshu-market");
+  assert.ok(kb.includes("libBaseUrl:"), "kb Config 应有 libBaseUrl");
+  for (const field of ["dsboxApiUrl", "dsboxCmdHost", "dsboxCmdUser"]) {
+    assert.ok(safe.includes(`${field}:`), `safe Config 缺 ${field}`);
+  }
+  // 判别字段彻底退役 / the discriminator is fully retired.
+  assert.ok(!market.includes("component:"), "market 不该再有 component 字段");
+  assert.ok(market.includes('path.join(os.homedir(), "Downloads", "dianshu-market")'), "输出目录默认 dianshu-market");
 });

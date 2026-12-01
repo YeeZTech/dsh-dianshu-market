@@ -2,6 +2,43 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.9.0] - 2026-12-01（三行独立身份 + 详情页升级）
+
+### 新增 / Added
+- **组件行子路径化**：`rows/market/`、`rows/safe/`、`rows/kb/` 三个独立入口
+  模块，各自携带行级 locale（标题/描述）与 icon.svg。宿主按行 name 的
+  子路径解析行级元数据——设置页三行显示各自的名字与说明。
+  Subpath row entries with per-row locale/icon; the host resolves row
+  metadata from the subpath specifier.
+- **行级配置**：每行只暴露与自己有关的 Config 字段（市场行 apiUrl/
+  requestTimeoutMs/outputDir/apiDataKeep/downloadPollTimeoutMs/helperPage，
+  安全柜行 dsboxApiUrl/dsboxCmdHost/dsboxCmdUser/outputDir/
+  requestTimeoutMs，知识库行 libBaseUrl）。混合大表与 `component`
+  判别字段退役——子路径模块本身就是身份。
+- **详情页 README 兜底**：locale 不再声明 meta.detail，宿主详情页读
+  双语 README（hero 图 + 三组件表 + 特性 + 工具明细 + 分置配置表）。
+
+### 调整 / Changed
+- `cordis.patch.yml` 行 `name` 改为子路径入口（`dsh-dianshu-market/market`
+  等）；行 `id` 保持 v0.8.1 命名（开关状态按 id 记忆）。
+- 包根 `index.js` 精简为市场行转发（兼容旧 profile 行引用）。
+- `dianshu_secure_usage` 从市场行迁入安全柜行（安全柜共 7 工具）。
+
+### 移除 / Removed
+- `DETAIL.md`、`docs/DETAIL.md`、`docs/DETAIL.zh.md`（meta.detail 声明
+  缺失文件正是「详细介绍文件无效」红字的根因）。
+
+### 修复 / Fixed
+- 设置页三个组件行标题/描述雷同的问题（用户实错报告）。
+
+### 测试 / Tests
+- 283 项：行级入口装配（市场 12 工具 + 4 桥路由、安全柜 7 工具零路由、
+  知识库零注册）、行级 locale/icon 清单、README 兜底与 hero 图规范、
+  废弃 DETAIL 文件移除校验。
+
+> ⚠️ 升级提示：行 `name` 在安装时写入 profile，请**先卸载再重装**本
+> 插件；仅重启不会刷新行信息。
+
 ## [0.8.1] - 2026-12-01（组件行更名）
 
 ### 调整 / Changed

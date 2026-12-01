@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Dianshu Knowledge Base",
+    "description": "Data-token (knowledge base) component — reserved: the official test environment is not finalized, so activation registers nothing and it is safe to disable. Once shipped it will offer: KB retrieval (billed on hits only), document & token browsing, usage stats, and MCP endpoint configuration."
+  }
+}

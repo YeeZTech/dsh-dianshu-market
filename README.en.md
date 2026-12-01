@@ -2,175 +2,227 @@
 
 > [中文](./README.md) | English
 
-A DeepSeek Harness (DSH) plugin for the **Dianshu data platform**
-(dianshudata.com) — browse and search datasets, review orders and wallet,
-download and **locally decrypt** sealed data files, call purchased data
-APIs end-to-end, and profile/analyze data with a built-in read-only SQLite;
-plus a **Data Safe-box** component (dsbox billing, bills, dv security
-domains) and secure controlled usage (orchestrating the official data-usage CLI
-on your own server).
+![Dianshu platform component pack](docs/preview.svg)
 
-A pure Node host plugin: no extra services, no MCP config, no Python.
-Install, sign in, talk. The crypto pipeline is byte-for-byte verified with
-real fixtures for exact wire compatibility with the live site.
+**A native DeepSeek Harness plugin pack for the Dianshu data platform
+(dianshudata.com).** Chat directly with it: browse the dataset
+marketplace, check details and recommendations, review orders and
+wallet, download and **locally decrypt** sealed data files, call
+purchased data APIs end-to-end, and inspect/analyze data with the
+built-in SQLite engine — plus the **Data Safe-box** component (DSBox
+billing, bill PDFs, security-domain orchestration and secure data
+pulls via the official dianshu CLI on your own server).
+
+A pure-Node host plugin: no extra server, no MCP configuration, no
+Python environment — install, sign in, chat. The crypto pipeline is
+regression-tested against **real byte-level fixtures** and is
+wire-compatible with the production protocol.
+
+## Three components, one install
+
+After installation Settings → Plugins shows **three independently
+toggleable component rows** (since v0.9.0 each row carries its own
+name, icon and description; disabling any row stops only that
+component):
+
+| Row id | Component | Capabilities | Tools |
+| --- | --- | --- | --- |
+| `dianshu-data` | Dianshu Marketplace | browse / account / download & decrypt / direct API calls / local analysis / sign-in | 12 |
+| `dianshu-safebox` | Dianshu Data Safe-box | DSBox billing & bill PDFs / dv domains & instances / server-side dianshu CLI pulls | 7 |
+| `dianshu-lib` | Dianshu Knowledge Base | **reserved**: the official test environment is not finalized; activation registers nothing and it is safe to disable | 0 |
 
 ## Highlights
 
-- **Zero-copy sign-in**: a browser button on the plugin page (or just say
-  "log into Dianshu") opens your local browser; the credential comes back
-  automatically via cookie → localStorage → Casdoor auth-code (PKCE)
-  fallbacks, verified before saving, rolled back on failure.
-- **Local decryption**: sealed files (ECDH + AES-CMAC KDF + AES-GCM blocks)
-  stream-decrypt on your machine; on-chain publish status is polled
-  automatically.
-- **Data API calls**: encrypted params, signing and response decryption are
-  fully automatic; full results are returned and archived under `api-data/`.
-- **Analysis trio**: file profiling → in-memory SQLite (read-only SQL) →
-  download ledger.
-- **Server orchestration with guardrails**: the SSH password only ever
-  enters the subprocess environment/stdin (askpass), never argv, logs or
-  chat; machine-destroying commands are denied; dv writes need explicit
-  confirmation.
+- **Fully automated sign-in, zero copy-paste**: click the card button
+  or just say "sign me in to Dianshu" — the plugin opens your local
+  browser window, waits for you to log in (QR or password), then
+  captures the credential automatically (cookie → localStorage →
+  Casdoor auth-code PKCE, three-tier fallback). Store-then-verify with
+  automatic rollback on failure.
+- **Download-and-decrypt, fully local**: sealed files (ECDH + AES-CMAC
+  derivation + AES-GCM chunks) are decrypted as a stream on your
+  machine; on-chain publish status is polled automatically. Plaintext
+  never touches third parties.
+- **Direct data-API calls**: encrypted params, signing and response
+  decryption are fully automated; full results are returned and
+  archived under `api-data/`.
+- **Analysis trio**: file inspection (format / column profiling /
+  preview) → read-only SQL on an in-memory SQLite → downloads ledger;
+  nothing pollutes your workspace.
+- **Safe server orchestration**: the SSH password only ever enters the
+  child process environment/stdin (askpass) — never command lines,
+  logs or chat; a deny-list backstop blocks destructive commands; dv
+  writes require explicit confirm.
+- **Host-friendly**: tool registration is collision-guarded, a failing
+  row never drags other plugins down, and all config is hot-reloaded.
 
 ## Requirements
 
 - DeepSeek Harness ≥ 0.2 (desktop or web)
-- Node.js ≥ 20
+- Node.js ≥ 20 (loaded by the host on local-directory install; no
+  separate process)
 - Optional: Google Chrome or Microsoft Edge (for automated sign-in)
 
 ## Quick start
 
-1. **Install** — search "Dianshu Data Marketplace" in the DSH plugin
-   market (once published); or install from this checkout via Settings → Plugins →
-   install from local directory; or from source: `git clone`, run
-   `npm install` (pulls the single runtime dependency playwright-core,
-   which only launches your installed browser — no browser binaries are
-   downloaded), then install from the local directory.
-2. **Sign in** — fully automated since 0.5.0, nothing to copy:
-   - **Plugin page card**: Settings → Plugins → Dianshu Data
-     Marketplace → "Sign in with browser (recommended)". A Dianshu
-     window opens; sign in there (WeChat QR or password) and the
-     credential is captured, verified and bound automatically.
-   - Or just tell the assistant "sign me in"
-     (`dianshu_login action="browser"` — same pipeline: local browser
-     window, credential captured automatically).
-   - Fallback: log in to https://dianshudata.com, copy the `token`
-     from DevTools → Local Storage and say "sign me in to Dianshu,
-     token is …" (store-then-verify, auto-rollback on failure).
-3. **Use it** — just ask:
+1. **Install** (any of):
+   - Plugin market search "Dianshu" (once published); or
+   - Local-directory install: Settings → Plugins → install from a local
+     directory, pointing at this checkout; or
+   - From source: `git clone`, run `npm install` in the repo (pulls the
+     single runtime dependency playwright-core — used only to open your
+     local browser for sign-in; no browser binaries are downloaded),
+     then install from the local directory.
+   - ⚠️ Upgrading from v0.8.x: **uninstall, then reinstall**. Component
+     row names moved to subpath entries in v0.9.0 and rows are written
+     into the profile at install time — a restart alone will not
+     refresh them.
+2. **Sign in** (fully automated, nothing to copy):
+   - **Plugin page card**: Settings → Plugins → the Dianshu Marketplace
+     row → click "Browser sign-in (recommended)"; log in normally in
+     the window that opens and the credential is captured and bound
+     for you; or
+   - just ask the assistant to "sign me in to Dianshu"
+     (`dianshu_login action="browser"` — same automated chain); or
+   - fallback: after logging in to dianshudata.com in your browser,
+     copy the `token` from DevTools → Local Storage and paste it via
+     `action="bind"` (store-then-verify with rollback).
+3. **Use it** — just ask, e.g.:
    - "Any medical imaging datasets on Dianshu?" → `dianshu_search`
    - "My balance and recent spending" → `dianshu_account` + `dianshu_transactions`
-   - "Which data APIs did I buy? How do I call the third?" → `dianshu_apis`
-   - "Call this API for me" → `dianshu_call_api`; "download & decrypt order TC…" → `dianshu_download`
-   - "Profile this file / which column has the most nulls?" → `dianshu_data_inspect` + `dianshu_data_analyze`
+   - "Which data APIs did I buy? How do I call the third one?" → `dianshu_apis`
+   - "Call this API for me" → `dianshu_call_api`; "download and decrypt the file from my order" → `dianshu_download`
+   - "Analyze this file — which column has the most nulls?" → `dianshu_data_inspect` + `dianshu_data_analyze`
+   - "What did the safe-box bill me this month?" → `dsbox_account` + `dsbox_bill`
+   - "Pull my purchased data onto the command server" → `dianshu_secure_usage` + `dsbox_dv`
 
-Full manual: [docs/USAGE.en.md](./docs/USAGE.en.md) ([中文](./docs/USAGE.md)).
+The full manual lives in [docs/USAGE.en.md](./docs/USAGE.en.md)
+([中文](./docs/USAGE.md)).
 
-## Tools
+## Marketplace component `dianshu-data`: 12 tools
 
 | Tool | Purpose | Login |
 | --- | --- | --- |
-| `dianshu_login` | automated browser sign-in / bind token / check status / sign out | action |
-| `dianshu_account` | profile + wallet balance | required |
-| `dianshu_transactions` | wallet history (paged) | required |
-| `dianshu_search` | market search / homepage picks / my datasets | picks are public |
-| `dianshu_dataset` | dataset detail (seller, price, format, URL) | required |
-| `dianshu_orders` | orders; `downloadableOnly` for products | required |
-| `dianshu_apis` | purchased data APIs, list or parameter detail | required |
-| `dianshu_call_api` | call a purchased data API (encrypted channel, automatic) | required |
-| `dianshu_download` | download & decrypt a purchased dataset file | required |
-| `dianshu_data_inspect` | profile a local data file (format/columns/preview) | no |
-| `dianshu_data_analyze` | run read-only SQL over local files (in-memory SQLite) | no |
-| `dianshu_workspace` | download ledger and workspace management | no |
-| `dianshu_secure_usage` | secure controlled usage: orchestrate the official dianshu CLI on your server (health/install/login/orders/download) | yes (SSH) |
+| `dianshu_login` | automated browser sign-in / bind token / status / logout | by action |
+| `dianshu_account` | profile + wallet overview | yes |
+| `dianshu_transactions` | wallet transaction history (paged) | yes |
+| `dianshu_search` | market search / homepage picks / my datasets | recommend is public |
+| `dianshu_dataset` | dataset detail (seller / price / format / URL) | yes |
+| `dianshu_orders` | orders; `downloadableOnly` for downloadable products | yes |
+| `dianshu_apis` | purchased API list & parameter detail | yes |
+| `dianshu_call_api` | direct purchased-API call (encrypted channel) | yes |
+| `dianshu_download` | download & decrypt purchased data files | yes |
+| `dianshu_data_inspect` | local file inspection (format / columns / preview) | no |
+| `dianshu_data_analyze` | read-only SQL on in-memory SQLite | no |
+| `dianshu_workspace` | downloads ledger & workspace management | no |
 
-### Data safe-box component `dianshu-safebox` (v0.8.0)
+## Safe-box component `dianshu-safebox`: 7 tools
 
-| Tool | What it does | Login |
+| Tool | Purpose | Login |
 | --- | --- | --- |
-| `dsbox_account` | safe-box balance / arrears / profile summary | yes (shared main-site token) |
-| `dsbox_records` | billing records paging + payment detail | yes |
-| `dsbox_order` | order check / apply-file listing | yes |
-| `dsbox_bill` | monthly bill PDF saved locally | yes |
-| `dsbox_dv` | dv domains/instances/audits on the command server (writes need confirm; two-phase login; apt install) | SSH password |
+| `dsbox_account` | balance / arrears / profile summary | yes (same token as main site) |
+| `dsbox_records` | billing records (paged) + single-payment detail | yes |
+| `dsbox_order` | order lookup / approval-file status | yes |
+| `dsbox_bill` | monthly bill PDF to disk | yes |
+| `dsbox_dv` | dv domains / instances / audit on the command server (writes need confirm; two-phase login; apt install) | SSH password |
 | `dsbox_config` | channel readiness / store the SSH password (never echoed) | — |
+| `dianshu_secure_usage` | secure controlled usage: orchestrate the official dianshu CLI on your server (health / install / login / orders / download) | yes (SSH) |
 
-`dianshu-lib` (knowledge base) is a reserved row: the official test
-environment is not finalized; activation registers nothing, safe to disable.
+## Configuration (per component row, all hot-reloaded)
 
-## Configuration (Settings → Plugins → this plugin)
+Since v0.9.0 each row exposes only the fields it actually uses:
+
+**Dianshu Marketplace (`dianshu-data`)**
 
 | Field | Default | Notes |
 | --- | --- | --- |
-| `apiUrl` | `https://api.dianshudata.com` | API base (staging override) |
-| `outputDir` | `~/Downloads/dianshu-market` | default folder for downloads & data files |
+| `apiUrl` | `https://api.dianshudata.com` | main API base (staging-friendly) |
 | `requestTimeoutMs` | `30000` | per-request timeout |
-| `helperPage` | `false` | experimental helper-page loopback login |
-| `apiDataKeep` | `true` | archive call_api results under `<outputDir>/api-data/` |
-| `downloadPollTimeoutMs` | `600000` | max wait for the on-chain sealed key |
-| `libBaseUrl` | `https://test-lib.dianshudata.com` | knowledge-base site (reserved) |
-| `dsboxApiUrl` | `https://dsbox-api.dianshudata.com` | safe-box API base |
-| `dsboxCmdHost` | (empty) | SSH target for the command server, e.g. `ubuntu@10.10.10.52` |
-| `dsboxCmdUser` | `ubuntu` | login user when `dsboxCmdHost` has no `user@` |
+| `outputDir` | `~/Downloads/dianshu-market` | downloads → `<dir>/downloads/`, API results → `<dir>/api-data/` |
+| `apiDataKeep` | `true` | archive call_api results under api-data/ |
+| `downloadPollTimeoutMs` | `600000` | on-chain publish wait budget during downloads |
+| `helperPage` | `false` | experimental loopback login (requires the site helper page) |
 
-All fields are volatile — changes apply instantly without a plugin restart.
-Tokens never enter config: they live in the DSH credential store as separate
-records (`dianshu/token`, `dianshu/sshPassword`) and are never echoed in
-logs or chat.
+**Dianshu Data Safe-box (`dianshu-safebox`)**
+
+| Field | Default | Notes |
+| --- | --- | --- |
+| `dsboxApiUrl` | `https://dsbox-api.dianshudata.com` | DSBox API base |
+| `dsboxCmdHost` | empty | SSH target for dv & the dianshu CLI (e.g. `ubuntu@10.10.10.52`) |
+| `dsboxCmdUser` | `ubuntu` | login user when `dsboxCmdHost` has no `user@` |
+| `outputDir` | `~/Downloads/dianshu-market` | bill PDFs → `<dir>/dsbox-bills/` |
+| `requestTimeoutMs` | `30000` | per-request timeout |
+
+**Knowledge Base (`dianshu-lib`, reserved)**: only `libBaseUrl`
+(effective once the component ships).
+
+Tokens never live in config — they are stored in the DSH credential
+system (`dianshu/token` and `dianshu/sshPassword`, two separate
+records) and only ever shown masked (`eyJh…sUd0`).
 
 ## Project layout
 
 ```text
-index.js              entry; the only file importing host packages
-lib/                  pure Node, zero host imports, standalone-testable
-  client.js format.js             main-site API + wire-faithful formatters
-  crypto.js sealed.js keystore.js crypto core (byte-level fixtures)
-  pipeline.js chain.js kms.js     download pipeline / chain / OpenBao KMS
-  sdk.js                          encrypted data-API SDK
-  tools.js                        13 marketplace tools
-  dsbox-client.js dsbox-tools.js  safe-box API + 6 tools
-  secure-usage.js ssh-exec.js     SSH channel for the official CLIs
-  analysis.js workspace.js        profiling / SQLite analysis / ledger
-  token-store.js oauth.js         credential records / Casdoor PKCE
-  browser.js web-api.js skills.js sign-in card / local bridge / skills
-skills/  locale/  docs/  test/  scripts/
-cordis.patch.yml      one package = three rows (dianshu-data /
-                      dianshu-safebox / dianshu-lib)
+index.js              package root entry (forwards to the marketplace row; kept for legacy profile rows)
+rows/                 v0.9.0 subpath component entries (identity = module; per-row locale/icon)
+  market/             marketplace: 12 tools + skills + login-card bridge
+  safe/               safe-box: 7 tools (SSH config fields live here)
+  kb/                 knowledge base: reserved placeholder (registers nothing)
+lib/                  pure Node implementation, zero host imports, unit-testable standalone
+  client.js           main-site API client (envelope & error prefixes match the wire protocol)
+  crypto.js sealed.js keystore.js   crypto trio (byte-fixture verified)
+  pipeline.js chain.js kms.js       download pipeline / on-chain publish / OpenBao KMS
+  sdk.js              encrypted data-API call SDK
+  format.js           output formatting (character-identical to the official client)
+  tools.js            12 marketplace tool definitions
+  dsbox-client.js dsbox-tools.js    DSBox API & 6 tools
+  secure-usage.js ssh-exec.js       SSH orchestration for the official CLI
+  analysis.js workspace.js          inspection / SQLite analysis / ledger
+  token-store.js oauth.js           credential records / Casdoor PKCE
+  lib-client.js lib-tools.js        KB client & tools (dormant until the component ships)
+  browser.js web-api.js skills.js   login-card bundle / local bridge / skill provider
+skills/               bundled skills (market/login/search/safe/usage)
+locale/  rows/*/locale/  copy (package-level + per-row)
+docs/  test/  scripts/  manuals & hero art / 289 unit tests / host stubs
+cordis.patch.yml      one package = three rows (subpath names: /market /kb /safe)
 ```
 
 ## Security & privacy
 
-- Tokens and the SSH password live in the DSH credential store as separate
-  records (`dianshu/token`, `dianshu/sshPassword`); logs, chat and tool
-  output only ever show a masked form (`eyJh…sUd0`).
-- Downloads, decryption, profiling and SQL all run on your machine; the
-  plugin uploads no data content.
-- Server-side commands go through a read-only allow-list with a
-  deny-list backstop; writes require explicit confirmation.
+- Tokens and the SSH password live in the DSH credential system
+  (`dianshu/token`, `dianshu/sshPassword` — separate records). Logs,
+  chat and tool output only ever show masks (`eyJh…sUd0`).
+- Downloads, decryption, inspection and SQL analysis run entirely on
+  your machine; the plugin uploads no data content.
+- Server-side commands go through an allow-list with a destructive-command
+  deny-list backstop; writes require explicit confirm.
+- Sign-in credentials only ever move between the local loopback and
+  official domains — no third-party relay.
 
 ## Development
 
 ```bash
 npm install
-npm test        # 289 unit tests, zero third-party test deps (node:test)
+npm test        # 289 tests, zero third-party test framework (node:test)
 ```
 
-Crypto/sealed/signing paths are diff-tested against real byte fixtures
-byte fixtures (`test/fixtures/vectors.json`);
-everything else is stub-driven (fake fetch/spawn/React) and never touches
-the network. `scripts/test-host-setup.mjs` stubs the host packages so the
-suite runs on machines without DSH installed.
+Testing philosophy: crypto / sealing / signing paths are regression-
+tested against **real byte fixtures** (`test/fixtures/vectors.json`);
+everything else is stub-driven behavior testing (fake fetch / spawn /
+React) that never touches the real network. `scripts/test-host-setup.mjs`
+provides host package stubs so the repo tests fully on machines without
+DSH installed. Endpoint behavior is verified against the production
+protocol one by one.
 
 ## Versioning
 
-See [CHANGELOG.md](./CHANGELOG.md) (Keep a Changelog + SemVer). Manual:
-[docs/USAGE.en.md](./docs/USAGE.en.md).
+See [CHANGELOG.md](./CHANGELOG.md) (Keep a Changelog + SemVer).
+Manual: [docs/USAGE.en.md](./docs/USAGE.en.md) ([中文](./docs/USAGE.md)).
 
 ## Related
 
-- [Dianshu Data Platform](https://dianshudata.com): the marketplace site
-  this plugin connects to.
-- [DeepSeek Harness](https://dsh.so): the host runtime.
+- [Dianshu data platform](https://dianshudata.com) — the marketplace site this plugin targets (top nav includes the Data Safe-box and Data Tokens entries).
+- [DeepSeek Harness](https://dsh.so) — the host runtime.
 
 ## License
 
