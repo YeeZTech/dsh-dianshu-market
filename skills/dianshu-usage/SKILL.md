@@ -10,9 +10,11 @@ description: >
 
 # 安全可控的数据使用 / Secure Usage
 
-工具：`dianshu_secure_usage`（注册在「典枢数据市场」组件行）。服务器地址来自
-设置 `dsboxCmdHost`（如 ubuntu@10.10.10.52）；SSH 密码经 `dsbox_config`
-（安全柜行）或环境变量 DIANSHU_SSH_PASSWORD 提供。
+工具：`dianshu_secure_usage`（注册在「典枢数据市场」组件行）。服务器地址
+每次调用由会话传入（host 参数，如 203.0.113.10，支持多台）；登录一律
+**root**（硬规范，非 root 直接拒绝）。SSH 密码按主机经 `dsbox_config`
+（安全柜行）落库，或环境变量 DIANSHU_SSH_PASSWORD 兜底。业务动作前自动
+校验 CLI 登录态：过期或账户与主站不一致会先发起重新登录并回授权链接。
 
 ## 标准流程
 

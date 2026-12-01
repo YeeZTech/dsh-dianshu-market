@@ -152,17 +152,18 @@ persistence channel (no reliance on the host's auto-generated form):
 | Field | Default | Notes |
 | --- | --- | --- |
 | `dsboxApiUrl` | `https://dsbox-api.dianshudata.com` | DSBox API base |
-| `dsboxCmdHost` | empty | SSH target for dv & the dianshu CLI (e.g. `ubuntu@10.10.10.52`) |
-| `dsboxCmdUser` | `ubuntu` | login user when `dsboxCmdHost` has no `user@` |
 | `outputDir` | `~/Downloads/dianshu-market` | bill PDFs → `<dir>/dsbox-bills/` |
 | `requestTimeoutMs` | `30000` | per-request timeout |
 
 **Knowledge-base field (reserved)**: only `libBaseUrl`
 (effective once the component ships).
 
-Tokens never live in config — they are stored in the DSH credential
-system (`dianshu/token` and `dianshu/sshPassword`, two separate
-records) and only ever shown masked (`eyJh…sUd0`).
+The command-server address is NOT a config item — supply the IP in chat
+per call (multiple servers supported); the SSH login user is always
+**root** (v0.9.9 hard rule). Tokens never live in config either — they
+are stored in the DSH credential system (`dianshu/token`, plus SSH
+passwords per host under `dianshu/ssh/<host>`) and only ever shown
+masked (`eyJh…sUd0`).
 
 ## Project layout
 
@@ -170,7 +171,7 @@ records) and only ever shown masked (`eyJh…sUd0`).
 index.js              package root entry (v0.9.7: marketplace main row; kb/safe are their own rows)
 rows/                 component modules (kept from v0.9.0; no longer profile-row entries)
   market/             marketplace: 13 tools + skills + login-card bridge
-  safe/               safe-box: 7 tools (SSH config fields live here)
+  safe/               safe-box: 7 tools (per-host SSH passwords)
   kb/                 knowledge base: reserved placeholder (registers nothing)
 lib/                  pure Node implementation, zero host imports, unit-testable standalone
   client.js           main-site API client (envelope & error prefixes match the wire protocol)
@@ -180,7 +181,7 @@ lib/                  pure Node implementation, zero host imports, unit-testable
   format.js           output formatting (character-identical to the official client)
   tools.js            13 marketplace tool definitions
   dsbox-client.js dsbox-tools.js    DSBox API & 6 tools
-  secure-usage.js ssh-exec.js       SSH orchestration for the official CLI
+  secure-usage.js ssh-exec.js cli-session.js  SSH orchestration (root-only) + CLI session guard
   analysis.js workspace.js          inspection / SQLite analysis / ledger
   token-store.js oauth.js           credential records / Casdoor PKCE
   lib-client.js lib-tools.js        KB client & tools (dormant until the component ships)
@@ -188,14 +189,14 @@ lib/                  pure Node implementation, zero host imports, unit-testable
 skills/               bundled skills (market/login/search/safe/usage)
 locale/  rows/*/locale/  copy (package-level + per-row)
 docs/  test/  scripts/  manuals & hero art / 289 unit tests / host stubs
-cordis.patch.yml      single row (id=dianshu, name=bare package name — the only shape the host accepts)
+cordis.patch.yml      three rows (dianshu=d market UI, dianshu-lib, dianshu-safebox)
 ```
 
 ## Security & privacy
 
-- Tokens and the SSH password live in the DSH credential system
-  (`dianshu/token`, `dianshu/sshPassword` — separate records). Logs,
-  chat and tool output only ever show masks (`eyJh…sUd0`).
+- The main-site token and per-host SSH passwords live in the DSH
+  credential system (`dianshu/token`, `dianshu/ssh/<host>`). Logs, chat
+  and tool output only ever show masks (`eyJh…sUd0`).
 - Downloads, decryption, inspection and SQL analysis run entirely on
   your machine; the plugin uploads no data content.
 - Server-side commands go through an allow-list with a destructive-command

@@ -23,8 +23,8 @@ import path from "node:path";
 
 const pkg = createRequire(import.meta.url)("../../package.json");
 
-import { DEFAULT_TIMEOUT_MS } from "../../lib/client.js";
-import { createTokenStore, SSH_TOKEN_RECORD_KEY, SSH_TOKEN_ENV_NAME } from "../../lib/token-store.js";
+import { createClient, DEFAULT_TIMEOUT_MS } from "../../lib/client.js";
+import { createTokenStore, createSshPasswordBook } from "../../lib/token-store.js";
 import { createLog, resolveLogger } from "../../lib/log.js";
 import { createDsboxClient, DEFAULT_DSBOX_BASE_URL } from "../../lib/dsbox-client.js";
 import { buildDsboxToolSpecs } from "../../lib/dsbox-tools.js";
@@ -58,18 +58,9 @@ export const Config = z.object({
     .default(DEFAULT_DSBOX_BASE_URL)
     .description("数据安全柜后端 API 域名 / DSBox backend API base URL")
     .volatile(),
-  /** 买家命令服务器 / buyer command server (user@host or host). */
-  dsboxCmdHost: z
-    .string()
-    .default("")
-    .description("dv / dianshu CLI 所在命令服务器（SSH 目标，如 ubuntu@10.10.10.52；留空则 CLI 类功能不可用）/ SSH target hosting dv & dianshu CLIs (empty disables CLI features)")
-    .volatile(),
-  /** SSH 默认用户名 / default SSH user when host lacks user@. */
-  dsboxCmdUser: z
-    .string()
-    .default("ubuntu")
-    .description("dsboxCmdHost 未写 user@ 时使用的登录用户 / login user appended when dsboxCmdHost has no user@")
-    .volatile(),
+  /** 命令服务器不再进配置（v0.9.9，用户 m07173）：多台服务器按次在
+   * 会话里传 host，SSH 密码按主机存凭据记录 `dianshu/ssh/<host>`。
+   * Command servers are per-call now (no host/user config fields). */
   /** 产物输出目录 / artifacts output directory. */
   outputDir: z
     .string()
@@ -139,32 +130,12 @@ export function apply(ctx, config) {
   // Main-site token record shared with the market row (one account).
   const tokens = createTokenStore({ getCredentials, log });
 
-  // SSH 密码存储（独立记录，绝不回显）+ runner。
-  // SSH password store (separate record, never echoed) + runner.
-  const sshTokens = createTokenStore({
-    getCredentials,
-    log,
-    recordKey: SSH_TOKEN_RECORD_KEY,
-    envName: SSH_TOKEN_ENV_NAME,
-  });
-  // ssh-exec 的 getConnection 约定返回 {host,user}（user@ 前缀在此拆出）。
-  // ssh-exec expects {host,user}; split the optional user@ prefix here.
-  const getSshConn = () => {
-    const raw = String(fieldVal(config?.dsboxCmdHost, "")).trim();
-    if (!raw) return { host: "", user: "" };
-    const at = raw.indexOf("@");
-    if (at === -1) {
-      return { host: raw, user: String(fieldVal(config?.dsboxCmdUser, "ubuntu")) || "ubuntu" };
-    }
-    return { host: raw.slice(at + 1), user: raw.slice(0, at) };
-  };
-  const getSshHost = () => {
-    const c = getSshConn();
-    return c.host ? `${c.user}@${c.host}` : "";
-  };
+  // SSH 密码簿：按主机存 `dianshu/ssh/<host>`（v0.9.9，用户 m07173：
+  // 多台服务器场景；旧单键读时兼容）。绝不回显。
+  // Per-host SSH password book; never echoed.
+  const sshPasswords = createSshPasswordBook({ getCredentials, log });
   const ssh = createSshRunner({
-    getConnection: getSshConn,
-    getPassword: () => sshTokens.read(),
+    getPassword: (host) => sshPasswords.read(host),
     log,
   });
 
@@ -175,22 +146,29 @@ export function apply(ctx, config) {
     log,
   });
 
-  // dianshu CLI 可信使用只走 SSH 编排（buildSecureUsageSpecs 仅需
-  // ssh/getSshInfo/log），本行不再建主站 API 客户端。
-  // Secure-usage needs only the SSH runner; no main-site client here.
-  const getSshInfo = () => ({ host: getSshHost() });
+  // 主站账户（CLI 登录态比对用；失败降级为不比对，不打扰用户）。
+  // Main-site account snapshot for CLI session mismatch checks.
+  const marketClient = createClient({
+    getApiBase: () => "https://api.dianshudata.com",
+    getToken: () => tokens.read(),
+    getTimeoutMs: () => Number(fieldVal(config?.requestTimeoutMs, DEFAULT_TIMEOUT_MS)),
+    log,
+  });
+  const getAccount = async () => {
+    try { return await marketClient.getUserInfo(); } catch { return null; }
+  };
   const specs = buildDsboxToolSpecs({
     client: dsbox,
     tokens,
     ssh,
-    sshTokens,
-    getSshInfo,
+    sshPasswords,
+    getAccount,
     getOutputDir: () => expandHome(fieldVal(config?.outputDir, DEFAULT_OUTPUT_DIR)),
     log,
   });
   specs.push(...buildSecureUsageSpecs({
     ssh,
-    getSshInfo,
+    getAccount,
     log,
   }));
   registerTools(ctx, specs, log);

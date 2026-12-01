@@ -107,10 +107,16 @@ account**: once signed in to the main site the dsbox API works directly; the
 command server (running `dv` / `dianshu` CLIs) goes over SSH and needs a
 one-time setup.
 
-- One-time setup: tell the assistant "store the SSH password 1q2w… for the
-  Dianshu safe-box" (`dsbox_config` persists it, never echoed), or set
-  `dsboxCmdHost` in Settings (e.g. `ubuntu@10.10.10.52`). The environment
-  variable `DIANSHU_SSH_PASSWORD` also works.
+- One-time setup: the server address is NOT a config item — tell the
+  assistant the command-server IP in chat each time (e.g. `203.0.113.10`;
+  multiple servers supported). The login user is always **root** (the CLI
+  session belongs to root — hard rule). SSH passwords are stored per-host
+  via `dsbox_config` (never echoed); `DIANSHU_SSH_PASSWORD` works as a
+  fallback.
+- CLI session guard: before real work the plugin probes `dianshu whoami` /
+  `dv auth whoami`; when expired — or logged in as a different Dianshu
+  account — it auto-starts the two-phase re-login instead of running on a
+  dead session.
 - Billing: `dsbox_account` balance/arrears/profile; `dsbox_records` paging
   billing records (payCode for payment detail); `dsbox_bill 2026-11` monthly
   bill PDF; `dsbox_order` verifies order/apply codes.
@@ -145,7 +151,8 @@ plugin-owned (no reliance on the host's auto-generated form):
 - Marketplace, 6 fields: `apiUrl`, `requestTimeoutMs`, `outputDir` (`~/`
   supported), `apiDataKeep`, `downloadPollTimeoutMs`, `helperPage`
   (experimental login helper page, off by default).
-- Safe-box, 3 fields: `dsboxApiUrl`, `dsboxCmdHost`, `dsboxCmdUser`
+- Safe-box, 1 field: `dsboxApiUrl` (`dsboxCmdHost`/`dsboxCmdUser` retired
+  in v0.9.9 — server supplied per call in chat, login user always root)
   (`outputDir` / `requestTimeoutMs` are shared with the marketplace).
 - Knowledge base, 1 field: `libBaseUrl` (point it at the production site
   once the product ships).

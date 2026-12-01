@@ -2,6 +2,29 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.9.9] - 2026-12-01
+
+### 变更 / Changed（按用户实测反馈修订服务器侧规范）
+
+- **服务器地址改为会话按次提供**：`dsboxCmdHost`/`dsboxCmdUser` 两个配置项
+  退役（设置里不再有），`dianshu_secure_usage`、`dsbox_dv`、`dsbox_config`
+  新增必填 `host` 参数——多台服务器按次切换，互不串台。
+- **登录一律 root（硬规范）**：非 root 目标直接拒绝；远端命令不再走
+  sudo 提权探测，root 直跑 apt/CLI（v0.9.9 起）。
+- **SSH 密码按主机保存**：凭据记录从单键改为 `dianshu/ssh/<host>`
+  （旧单键读时兼容、首次使用后自动迁移）；`dsbox_config` 的
+  `set_ssh_password` 需带 host，status 列出已保存密码的主机，绝不回显。
+- **CLI 登录态守卫（新增 lib/cli-session.js）**：业务命令前先探
+  `dianshu whoami` / `dv auth whoami`——**过期**或**登录账户与当前典枢
+  账户不一致**时自动发起两段式重新登录并回授权链接，不带坏状态硬跑
+  （对应用户实测的 `✗ 失败,用户未登录或登录失效` 与 `登录状态: 已过期`）。
+- dv 写命令同样先守卫；`run` 只读命令免守卫直跑。
+- 文档/技能/README 同步（服务器不进配置、root 硬规范、守卫语义）。
+- 示例脱敏：全部文档/工具描述/测试桩里的服务器地址与账户样例改为
+  RFC 5737 文档保留段（203.0.113.10 / demo-user），不出现任何真实环境信息。
+- 测试重写：ssh-exec 16、secure-usage 19、dsbox-tools 13 全绿；
+  全量 316/316。
+
 ## [0.9.8] - 2026-12-01
 
 ### 新增 / Added

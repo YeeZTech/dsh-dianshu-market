@@ -98,9 +98,13 @@ cookie token（典枢后端、尤其 KMS 只认这个），其次 localStorage t
 账户**：主站登录后安全柜 API 直接可用；命令服务器（跑 `dv` / `dianshu`
 CLI 的 Linux 机器）走 SSH，需要一次性配置。
 
-- 一次性配置：对话里说「把 SSH 密码 1q2w… 存到典枢安全柜」（`dsbox_config`
-  落库，绝不回显），或直接告诉助手设置里的 `dsboxCmdHost`（如
-  `ubuntu@10.10.10.52`）。密码也可用环境变量 `DIANSHU_SSH_PASSWORD` 提供。
+- 一次性配置：服务器地址**不进配置**——每次在会话里告诉助手命令服务器 IP
+  （如 `203.0.113.10`，支持多台按次切换）；登录用户**一律 root**（CLI 登录
+  态是 root 的，这是硬规范）。SSH 密码对话里说一声即由 `dsbox_config`
+  按主机落库（绝不回显）；也可用环境变量 `DIANSHU_SSH_PASSWORD` 兜底。
+- CLI 登录态自动校验：跑业务命令前先探 `dianshu whoami` / `dv auth
+  whoami`，**过期**或**登录账户与当前典枢账户不一致**时自动发起重新登录
+  并回授权链接，不带坏状态硬跑。
 - 查账：`dsbox_account` 余额/欠费/资料；`dsbox_records` 计费流水（可给
   payCode 看支付详情）；`dsbox_bill 2026-11` 下载月度账单 PDF；
   `dsbox_order` 按订单号/申领号核验。
@@ -131,8 +135,9 @@ v0.9.7：设置页卡片只展示**登录**与**下载目录**两项（界面精
 - 数据市场 6 项：`apiUrl`、`requestTimeoutMs`、`outputDir`（支持 `~/`
   前缀）、`apiDataKeep`（调用结果留档开关）、`downloadPollTimeoutMs`
   （链上发布等待上限）、`helperPage`（登录协助页实验开关，默认关）。
-- 数据安全柜 3 项：`dsboxApiUrl`、`dsboxCmdHost`、`dsboxCmdUser`
-  （`outputDir` / `requestTimeoutMs` 与市场共用同一字段）。
+- 数据安全柜 1 项：`dsboxApiUrl`（`outputDir` / `requestTimeoutMs` 与
+  市场共用同一字段）。v0.9.9 起 `dsboxCmdHost`/`dsboxCmdUser` 退役：
+  服务器按次在会话里给，登录一律 root。
 - 知识库 1 项：`libBaseUrl`（转正后指向正式站点即可）。
 - 全部字段即时生效（volatile），无需重启；「恢复默认」清除自定义值。
 - 写入走宿主官方配置通道（configEditor），与设置页同一条持久化链路，

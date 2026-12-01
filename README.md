@@ -128,15 +128,14 @@ v0.9.7：设置页卡片只展示**登录 + 下载目录**；全量配置字段�
 | 字段 | 默认 | 说明 |
 | --- | --- | --- |
 | `dsboxApiUrl` | `https://dsbox-api.dianshudata.com` | 安全柜 API 域名 |
-| `dsboxCmdHost` | 空 | 命令服务器 SSH 目标（如 `ubuntu@10.10.10.52`） |
-| `dsboxCmdUser` | `ubuntu` | `dsboxCmdHost` 未写 user@ 时的登录用户 |
 | `outputDir` | `~/Downloads/dianshu-market` | 账单 PDF 落 `<此目录>/dsbox-bills/` |
 | `requestTimeoutMs` | `30000` | 单请求超时毫秒 |
 
 **知识库字段（预留）**：仅 `libBaseUrl`（转正后生效）。
 
-token 不进配置——存于 DSH 凭据体系（主站 `dianshu/token`、SSH 密码
-`dianshu/sshPassword` 两把独立记录），日志与对话不回显明文。
+命令服务器地址不进配置：每次会话里给 IP（支持多台），登录一律 root
+（v0.9.9 硬规范）。token 与 SSH 密码存于 DSH 凭据体系（主站
+`dianshu/token`、SSH 密码按主机 `dianshu/ssh/<host>`），日志与对话不回显明文。
 
 ## 项目结构
 
@@ -167,8 +166,8 @@ cordis.patch.yml      单组件行（id=dianshu，name=裸包名——宿主只�
 
 ## 安全与隐私
 
-- token 与 SSH 密码存于 DSH 凭据体系（`dianshu/token`、`dianshu/sshPassword`
-  两把独立记录），日志、对话、工具输出只出现掩码（`eyJh…sUd0`）。
+- token 与 SSH 密码存于 DSH 凭据体系（主站 `dianshu/token`、SSH 密码按
+  主机 `dianshu/ssh/<host>`），日志、对话、工具输出只出现掩码（`eyJh…sUd0`）。
 - 下载解密、数据探查与 SQL 分析全部在本机进行；插件不上传任何数据内容。
 - 服务器侧命令只走白名单编排 + 毁机命令黑名单兜底；写操作需显式确认。
 - 登录取回的凭证只在本地回环与官方域名之间流转，无第三方中转。

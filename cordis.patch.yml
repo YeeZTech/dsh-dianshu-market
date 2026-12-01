@@ -37,7 +37,8 @@
       config:
         # 典枢数据安全柜 / safe box（无界面卡，配置全部走 dianshu_config）
         dsboxApiUrl: https://dsbox-api.dianshudata.com  # 安全柜 API 域名
-        dsboxCmdHost: ''                                 # 命令服务器 SSH 目标（如 ubuntu@10.10.10.52；留空则 dv/CLI 功能提示未配置）
-        dsboxCmdUser: ubuntu                             # dsboxCmdHost 未写 user@ 时的登录用户
+        # v0.9.9：命令服务器不进配置——会话里按次传 host，登录一律 root，
+        # SSH 密码按主机存凭据记录（dsbox_config set_ssh_password）。
+        # Servers are per-call (host arg); root-only; passwords per host.
         outputDir: ~/Downloads/dianshu-market            # 账单落 <此目录>/dsbox-bills/（与市场共用同一根目录）
         requestTimeoutMs: 30000                          # 单请求超时毫秒 / per-request timeout

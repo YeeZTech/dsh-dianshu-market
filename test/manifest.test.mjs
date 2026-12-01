@@ -197,8 +197,12 @@ test("组件配置字段各归各行（v0.9.0：market/kb/safe 独立 Config）"
     assert.ok(market.includes(`${field}:`), `market Config 缺 ${field}`);
   }
   assert.ok(kb.includes("libBaseUrl:"), "kb Config 应有 libBaseUrl");
-  for (const field of ["dsboxApiUrl", "dsboxCmdHost", "dsboxCmdUser"]) {
+  // v0.9.9：主机/用户不再进配置（会话按次给 host，登录一律 root）。
+  for (const field of ["dsboxApiUrl"]) {
     assert.ok(safe.includes(`${field}:`), `safe Config 缺 ${field}`);
+  }
+  for (const gone of ["dsboxCmdHost", "dsboxCmdUser"]) {
+    assert.ok(!safe.includes(`${gone}:`), `safe Config 不该再有 ${gone}（会话按次提供 host）`);
   }
   // 判别字段彻底退役 / the discriminator is fully retired.
   assert.ok(!market.includes("component:"), "market 不该再有 component 字段");
