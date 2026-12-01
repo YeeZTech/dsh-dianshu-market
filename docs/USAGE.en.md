@@ -101,7 +101,8 @@ same data as the website's detail page.
 
 ## 3.5 Data safe-box component (v0.8.0) + secure controlled usage
 
-Settings carries its own row `dianshu-safebox`. It shares **the same Dianshu
+The safe-box is its own component row (three rows since v0.9.7, individually
+toggleable in Settings). It uses **the same Dianshu
 account**: once signed in to the main site the dsbox API works directly; the
 command server (running `dv` / `dianshu` CLIs) goes over SSH and needs a
 one-time setup.
@@ -126,36 +127,37 @@ one-time setup.
 - Safety: the SSH executor denies machine-destroying commands outright
   (rm -rf /, mkfs, shutdown, curl|sh, …); the password only ever enters the
   subprocess environment/stdin — never argv, logs or chat.
-- `dianshu-lib` (knowledge base) is now a **reserved placeholder**: the
+- The knowledge-base component is a **reserved placeholder**: the
   official test environment is not finalized; activation registers no tools.
   The implementation stays in the repo for a later restore.
 
 ## 3.9 Where to edit settings
 
-Since v0.9.2 the config editor is plugin-owned (no reliance on the host's
-auto-generated form for subpath rows):
+Since v0.9.7 the settings card shows ONLY the sign-in block and the download
+folder (the rest stay off the card by design); the full field list is grouped
+by component row and editable in chat via `dianshu_config`. The editor is
+plugin-owned (no reliance on the host's auto-generated form):
 
 - **Entry**: Settings → Plugins → Dianshu Data Marketplace — the bundle
-  detail page carries a Market settings card; expanding a component row
-  shows that row's own config section.
-- Market row, 6 fields: `apiUrl`, `requestTimeoutMs`, `outputDir` (`~/`
+  detail page carries the settings card (same section on the row page);
+  or in chat via `dianshu_config` (action=get lists everything, set
+  changes one key; component defaults to the single row).
+- Marketplace, 6 fields: `apiUrl`, `requestTimeoutMs`, `outputDir` (`~/`
   supported), `apiDataKeep`, `downloadPollTimeoutMs`, `helperPage`
   (experimental login helper page, off by default).
-- Safebox row, 5 fields: `dsboxApiUrl`, `dsboxCmdHost`, `dsboxCmdUser`,
-  `outputDir` (bills root), `requestTimeoutMs`.
-- Knowledge-base row, 1 field: `libBaseUrl` (point it at the production
-  site once the product ships).
+- Safe-box, 3 fields: `dsboxApiUrl`, `dsboxCmdHost`, `dsboxCmdUser`
+  (`outputDir` / `requestTimeoutMs` are shared with the marketplace).
+- Knowledge base, 1 field: `libBaseUrl` (point it at the production site
+  once the product ships).
 - All fields are volatile: they apply immediately, no restart; "Reset"
   clears an override back to the default.
 - Writes go through the host's official configEditor persistence path —
   the same channel the Settings page uses, durable across restarts.
 
-Upgrade note: since v0.9.0 the component rows are **subpath entries**
-(`dsh-dianshu-market/market` etc.) and row info is written into the
-profile at install time — **uninstall, then reinstall** this plugin once;
-a restart alone will not refresh the rows. After reinstalling, each row
-carries its own name, icon and config section (row ids are unchanged, so
-toggle states survive). Day-to-day code edits still apply via the
+Upgrade note: row info is written into the profile at install time —
+**uninstall, then reinstall** this plugin once; a restart alone will not
+refresh the rows (v0.9.7 reinstates three rows: `dianshu`, `dianshu-lib`,
+`dianshu-safebox`). Day-to-day code edits still apply via the
 symlinked checkout with just a DSH restart.
 
 ## 4. Analysis: profiling and SQL
@@ -167,6 +169,7 @@ symlinked checkout with just a DSH restart.
   Table name = file name (sans extension), columns = header row; values
   are stored as TEXT — compare numbers via `CAST(col AS REAL)`.
 - "What did I download before?" → `dianshu_workspace(action="list")`
+- "What are the Dianshu settings? / Change the output dir to …" → `dianshu_config` (get lists fields, set writes; value=null resets — chat parity of the settings card)
 
 These three tools only touch local files; nothing is uploaded.
 

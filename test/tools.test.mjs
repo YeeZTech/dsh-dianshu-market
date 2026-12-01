@@ -23,6 +23,7 @@ const TOOL_NAMES = [
   "dianshu_data_inspect",
   "dianshu_data_analyze",
   "dianshu_workspace",
+  "dianshu_config",
 ];
 
 /**
@@ -96,7 +97,7 @@ test("parameters 仅用 schema DSL 允许键（defineTool 白名单校验）", (
       for (const k of Object.keys(p)) {
         assert.ok(ALLOWED.has(k), `${s.name}.${pname} 含非法键 ${k}`);
       }
-      assert.ok(["string", "integer", "number", "boolean", "array", "object"].includes(p.type), `${s.name}.${pname} 类型合法`);
+      assert.ok(["string", "integer", "number", "boolean", "array", "object", "json"].includes(p.type), `${s.name}.${pname} 类型合法`);
       if (p.type === "object") {
         assert.equal(typeof p.additionalProperties, "boolean", `${s.name}.${pname} object 必须显式 additionalProperties`);
       }
@@ -406,4 +407,40 @@ test("dianshu_workspace：list/read/forget/非法 action", async () => {
   assert.match(await h.byName.dianshu_workspace.execute({ action: "forget" }, {}), /移除 2 条/);
   assert.match(await h.byName.dianshu_workspace.execute({ action: "zzz" }, {}), /list\/read\/forget/);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("dianshu_config：get 渲染 / set 透传 / 未接线报错", async () => {
+  // 未接线：明确抛错。
+  const bare = fullHarness({});
+  await assert.rejects(() => bare.byName.dianshu_config.execute({ action: "get" }, {}), /未接线/);
+
+  const seen = [];
+  const handleConfig = async (body) => {
+    seen.push(body);
+    if (body.action === "get") {
+      return { ok: true, rows: [{ rowId: "dianshu-data", entryFound: true, fields: [
+        { key: "outputDir", type: "string", label: "输出目录", description: "下载落盘目录", default: "~/Downloads/dianshu-market", current: "~/Downloads/dianshu-market" },
+        { key: "apiDataKeep", type: "boolean", label: "留档", description: "", default: true, current: false },
+      ] }] };
+    }
+    if (body.key === "bad") return { ok: false, message: "未知字段 / unknown field: bad" };
+    return { ok: true, key: body.key, results: body.rowId ? [{ rowId: body.rowId, value: body.value }] : [] };
+  };
+  const h = fullHarness({}, { handleConfig });
+  const out = await h.byName.dianshu_config.execute({ action: "get" }, {});
+  assert.match(out, /【dianshu-data】/);
+  assert.match(out, /outputDir = "~\/Downloads\/dianshu-market"  — 下载落盘目录/);
+  assert.match(out, /apiDataKeep = false（默认 true）/);
+
+  const set = await h.byName.dianshu_config.execute({ action: "set", component: "dianshu-data", key: "apiDataKeep", value: true }, {});
+  assert.match(set, /✅ apiDataKeep 已更新：dianshu-data = true/);
+  assert.deepEqual(seen[1], { action: "set", rowId: "dianshu-data", key: "apiDataKeep", value: true });
+
+  // 显式 null → 恢复默认，仍透传 null。
+  await h.byName.dianshu_config.execute({ action: "set", component: "dianshu-data", key: "outputDir", value: null }, {});
+  assert.equal(seen[2].value, null);
+
+  await assert.rejects(() => h.byName.dianshu_config.execute({ action: "set", component: "dianshu-data" }, {}), /set 需要 key/);
+  await assert.rejects(() => h.byName.dianshu_config.execute({ action: "set", component: "dianshu-data", key: "bad", value: 1 }, {}), /未知字段/);
+  assert.match(await h.byName.dianshu_config.execute({ action: "zzz" }, {}), /get\/set/);
 });

@@ -1,14 +1,11 @@
 {
   "name": "dsh-dianshu-market",
-  "version": "0.9.5",
+  "version": "0.9.8",
   "description": "DeepSeek Harness 插件：在会话与设置页里直接使用典枢数据平台（登录、搜索、下载解密、数据 API、本地分析）。DSH plugin for the Dianshu data marketplace.",
   "type": "module",
   "main": "./index.js",
   "exports": {
     ".": "./index.js",
-    "./market": "./rows/market/index.js",
-    "./market/locale/*.json": "./rows/market/locale/*.json",
-    "./market/icon": "./rows/market/icon.png",
     "./kb": "./rows/kb/index.js",
     "./kb/locale/*.json": "./rows/kb/locale/*.json",
     "./kb/icon": "./rows/kb/icon.svg",
@@ -17,10 +14,7 @@
     "./safe/icon": "./rows/safe/icon.png",
     "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json",
-    "./client": "./lib/browser.js",
-    "./market/client": "./lib/browser.js",
-    "./kb/client": "./lib/browser.js",
-    "./safe/client": "./lib/browser.js"
+    "./client": "./lib/browser.js"
   },
   "files": [
     "index.js",

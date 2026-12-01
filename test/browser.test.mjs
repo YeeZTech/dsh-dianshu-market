@@ -28,6 +28,7 @@ async function loadBundle(opts = {}) {
   globalThis.window = {
     __ModuleLoader__: {
       load: (def) => {
+        (captured.ids ??= []).push(def.id);
         Object.assign(captured, def);
       },
     },
@@ -99,10 +100,29 @@ function stubRequire() {
   };
 }
 
-test("bundle 以 __ModuleLoader__.load 注册且 id=包名", async () => {
+test("bundle 以包根单 id 注册（v0.9.6 单行：宿主只认裸包名）", async () => {
   const { captured } = await loadBundle();
-  assert.equal(captured.id, "dsh-dianshu-market");
+  assert.deepEqual(captured.ids, ["dsh-dianshu-market"]);
   assert.equal(typeof captured.factory, "function");
+});
+
+test("apply 全局幂等：第二个实例的 apply 不重复挂座", async () => {
+  const { captured } = await loadBundle();
+  const seats = [];
+  const mkCtx = () => ({
+    slots: {
+      inject: (name, cb) => { cb(); return () => {}; },
+      register: (meta, comp) => { seats.push(meta.key); },
+    },
+  });
+  const api1 = captured.factory(stubRequire());
+  const api2 = captured.factory(stubRequire());
+  const d1 = api1.apply(mkCtx());
+  const d2 = api2.apply(mkCtx());
+  assert.equal(seats.length, 2, "第二个实例不得再挂座（单行=两个座位）");
+  assert.equal(typeof d1, "function");
+  assert.equal(typeof d2, "function");
+  d1(); d2(); // 清理不得抛
 });
 
 test("factory 导出 apply/inject（宿主客户端契约）", async () => {
@@ -131,15 +151,13 @@ test("apply：两个插件页座位都挂上且组件可渲染", async () => {
   };
   api.apply(ctx);
   assert.deepEqual(seats.sort(), ["plugins.bundle.config", "plugins.row.config"]);
-  // v0.9.2：bundle 页 + 三行行页（市场=登录卡+配置区；lib/safe=配置区）。
-  // Bundle page plus all three row seats (market card + config; others config-only).
-  assert.equal(registrations.length, 4);
+  // v0.9.6 单行：bundle 详情页 + 唯一行页（同一张「登录卡+union 配置」页）。
+  // Single row: bundle detail seat + the one row seat, same page.
+  assert.equal(registrations.length, 2);
   const keys = registrations.map((r) => r.meta.key).sort();
   assert.deepEqual(keys, [
     "dsh-dianshu-market",
-    "dsh-dianshu-market#dianshu-data",
-    "dsh-dianshu-market#dianshu-lib",
-    "dsh-dianshu-market#dianshu-safebox",
+    "dsh-dianshu-market#dianshu",
   ]);
   const bundleSeat = registrations.find((r) => r.meta.name === "plugins.bundle.config");
   assert.equal(bundleSeat.meta.key, "dsh-dianshu-market");
@@ -156,13 +174,12 @@ test("apply：两个插件页座位都挂上且组件可渲染", async () => {
   const types = collectTypes(detail.comp({ view: "detail" }));
   assert.ok(types.includes("input"), "卡片必须含 token 输入框（children 丢失回归）");
   assert.ok(types.includes("button"), "卡片必须含按钮");
-  // v0.9.2 起三行都挂配置区：collectTypes 会就地展开函数组件（同步触发
-  // 各 useEffect 的桥请求），按请求次数验证 3 个配置区都挂载了。
-  // All three rows now carry config sections; expanding the detail renders
-  // fires their load effects, so the config endpoint gets one call per row.
+  // 两个座位都挂 union 配置区：collectTypes 就地展开函数组件会触发
+  // load useEffect，按请求次数验证配置区真的挂载了。
+  // Both seats carry the union config section; expanding fires load().
   for (const { comp } of registrations) collectTypes(comp({ view: "detail" }));
   const configCalls = fetchCalls.filter((c) => String(c.url).endsWith("/api/dianshu-bridge/config"));
-  assert.ok(configCalls.length >= 3, `配置区请求数 ${configCalls.length} 应 ≥3`);
+  assert.ok(configCalls.length >= 2, `配置区请求数 ${configCalls.length} 应 ≥2`);
 });
 
 /** 递归收集 jsx 节点的 type。/ Walk a stub-node tree collecting element types. */

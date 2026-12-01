@@ -20,16 +20,16 @@ wire-compatible with the production protocol.
 
 ## Three components, one install
 
-After installation Settings → Plugins shows **three independently
-toggleable component rows** (since v0.9.0 each row carries its own
-name, icon and description; disabling any row stops only that
-component):
+After installation Settings → Plugins shows **three component rows, each
+with its own toggle** (v0.9.7). UI cards live on the bare-name main row
+only — the host's client loader accepts bare package names; the kb and
+safe rows are headless tool components configured via `dianshu_config`:
 
-| Row id | Component | Capabilities | Tools |
-| --- | --- | --- | --- |
-| `dianshu-data` | Dianshu Marketplace | browse / account / download & decrypt / direct API calls / local analysis / sign-in | 12 |
-| `dianshu-safebox` | Dianshu Data Safe-box | DSBox billing & bill PDFs / dv domains & instances / server-side dianshu CLI pulls | 7 |
-| `dianshu-lib` | Dianshu Knowledge Base | **reserved**: the official test environment is not finalized; activation registers nothing and it is safe to disable | 0 |
+| Component | Capabilities | Tools |
+| --- | --- | --- |
+| Dianshu Marketplace | browse / account / download & decrypt / direct API calls / local analysis / sign-in / settings | 13 |
+| Dianshu Data Safe-box | DSBox billing & bill PDFs / dv domains & instances / server-side dianshu CLI pulls | 7 |
+| Dianshu Knowledge Base | **reserved**: the official test environment is not finalized; activation registers nothing | 0 |
 
 ## Highlights
 
@@ -74,7 +74,7 @@ component):
      local browser for sign-in; no browser binaries are downloaded),
      then install from the local directory.
    - ⚠️ Upgrading from v0.8.x: **uninstall, then reinstall**. Component
-     row names moved to subpath entries in v0.9.0 and rows are written
+     rows are written
      into the profile at install time — a restart alone will not
      refresh them.
 2. **Sign in** (fully automated, nothing to copy):
@@ -99,7 +99,7 @@ component):
 The full manual lives in [docs/USAGE.en.md](./docs/USAGE.en.md)
 ([中文](./docs/USAGE.md)).
 
-## Marketplace component `dianshu-data`: 12 tools
+## Marketplace component: 13 tools
 
 | Tool | Purpose | Login |
 | --- | --- | --- |
@@ -115,8 +115,9 @@ The full manual lives in [docs/USAGE.en.md](./docs/USAGE.en.md)
 | `dianshu_data_inspect` | local file inspection (format / columns / preview) | no |
 | `dianshu_data_analyze` | read-only SQL on in-memory SQLite | no |
 | `dianshu_workspace` | downloads ledger & workspace management | no |
+| `dianshu_config` | View/change component settings in chat (parity of the settings card) | No |
 
-## Safe-box component `dianshu-safebox`: 7 tools
+## Safe-box component: 7 tools
 
 | Tool | Purpose | Login |
 | --- | --- | --- |
@@ -135,7 +136,7 @@ v0.9.2 the editor is plugin-owned — a config card on the detail page plus
 each row's expanded page, applied instantly through the host's official
 persistence channel (no reliance on the host's auto-generated form):
 
-**Dianshu Marketplace (`dianshu-data`)**
+**Marketplace fields**
 
 | Field | Default | Notes |
 | --- | --- | --- |
@@ -146,7 +147,7 @@ persistence channel (no reliance on the host's auto-generated form):
 | `downloadPollTimeoutMs` | `600000` | on-chain publish wait budget during downloads |
 | `helperPage` | `false` | experimental loopback login (requires the site helper page) |
 
-**Dianshu Data Safe-box (`dianshu-safebox`)**
+**Safe-box fields**
 
 | Field | Default | Notes |
 | --- | --- | --- |
@@ -156,7 +157,7 @@ persistence channel (no reliance on the host's auto-generated form):
 | `outputDir` | `~/Downloads/dianshu-market` | bill PDFs → `<dir>/dsbox-bills/` |
 | `requestTimeoutMs` | `30000` | per-request timeout |
 
-**Knowledge Base (`dianshu-lib`, reserved)**: only `libBaseUrl`
+**Knowledge-base field (reserved)**: only `libBaseUrl`
 (effective once the component ships).
 
 Tokens never live in config — they are stored in the DSH credential
@@ -166,9 +167,9 @@ records) and only ever shown masked (`eyJh…sUd0`).
 ## Project layout
 
 ```text
-index.js              package root entry (forwards to the marketplace row; kept for legacy profile rows)
-rows/                 v0.9.0 subpath component entries (identity = module; per-row locale/icon)
-  market/             marketplace: 12 tools + skills + login-card bridge
+index.js              package root entry (v0.9.7: marketplace main row; kb/safe are their own rows)
+rows/                 component modules (kept from v0.9.0; no longer profile-row entries)
+  market/             marketplace: 13 tools + skills + login-card bridge
   safe/               safe-box: 7 tools (SSH config fields live here)
   kb/                 knowledge base: reserved placeholder (registers nothing)
 lib/                  pure Node implementation, zero host imports, unit-testable standalone
@@ -177,7 +178,7 @@ lib/                  pure Node implementation, zero host imports, unit-testable
   pipeline.js chain.js kms.js       download pipeline / on-chain publish / OpenBao KMS
   sdk.js              encrypted data-API call SDK
   format.js           output formatting (character-identical to the official client)
-  tools.js            12 marketplace tool definitions
+  tools.js            13 marketplace tool definitions
   dsbox-client.js dsbox-tools.js    DSBox API & 6 tools
   secure-usage.js ssh-exec.js       SSH orchestration for the official CLI
   analysis.js workspace.js          inspection / SQLite analysis / ledger
@@ -187,7 +188,7 @@ lib/                  pure Node implementation, zero host imports, unit-testable
 skills/               bundled skills (market/login/search/safe/usage)
 locale/  rows/*/locale/  copy (package-level + per-row)
 docs/  test/  scripts/  manuals & hero art / 289 unit tests / host stubs
-cordis.patch.yml      one package = three rows (subpath names: /market /kb /safe)
+cordis.patch.yml      single row (id=dianshu, name=bare package name — the only shape the host accepts)
 ```
 
 ## Security & privacy

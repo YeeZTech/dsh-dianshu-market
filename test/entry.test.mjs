@@ -102,7 +102,7 @@ function fakeCtx(over = {}) {
   return { ctx, registrations, routes, logs, disposers };
 }
 
-test("市场行：注册 12 个工具 + 4 条桥路由 + 技能供给", async (t) => {
+test("市场行：注册 13 个工具 + 5 条桥路由 + 技能供给", async (t) => {
   if (!hasStubs) return t.skip("宿主桩不存在，跳过 / host stubs missing");
   const { apply } = await freshModule("rows/market/index.js");
   const { ctx, registrations, routes } = fakeCtx();
@@ -112,6 +112,7 @@ test("市场行：注册 12 个工具 + 4 条桥路由 + 技能供给", async (t
     "dianshu_login", "dianshu_account", "dianshu_transactions", "dianshu_search",
     "dianshu_dataset", "dianshu_orders", "dianshu_apis", "dianshu_call_api",
     "dianshu_download", "dianshu_data_inspect", "dianshu_data_analyze", "dianshu_workspace",
+    "dianshu_config",
   ]);
   assert.deepEqual(routes.map((r) => r.path).sort(), [
     "/api/dianshu-bridge/bind",
@@ -123,15 +124,22 @@ test("市场行：注册 12 个工具 + 4 条桥路由 + 技能供给", async (t
   assert.ok(registrations.some((r) => r.kind === "skills"));
 });
 
-test("包根 index.js 转发市场行（旧 profile 行兼容）", async (t) => {
+test("包根 index.js：v0.9.7 主行=市场（13 工具+5 路由），kb/safe 各行自管", async (t) => {
   if (!hasStubs) return t.skip("宿主桩不存在，跳过 / host stubs missing");
   const { apply, inject, Config } = await freshModule("index.js");
   assert.ok(typeof apply === "function" && Array.isArray(inject) && Config, "三个导出齐全");
-  const { ctx, registrations } = fakeCtx();
+  assert.deepEqual(inject, ["tools", "credentials", "skills"]);
+  const { ctx, registrations, routes } = fakeCtx();
   apply(ctx, { apiUrl: "http://127.0.0.1:1" });
   const tools = registrations.filter((r) => r.kind === "tool").map((r) => r.value.name);
-  assert.equal(tools.length, 12);
+  assert.equal(tools.length, 13);
   assert.equal(tools[0], "dianshu_login");
+  // v0.9.7：根入口只装市场 13 件（12+config）；dsbox 7 件在 safe 行、
+  // 知识库 0 件在 kb 行（下面两条测试直导 rows/* 验证）。
+  // Root = marketplace row only; the other two rows activate separately.
+  assert.ok(tools.includes("dianshu_config") && !tools.includes("dsbox_account"));
+  assert.equal(routes.length, 5);
+  assert.ok(registrations.some((r) => r.kind === "skills"));
 });
 
 test("安全柜行：注册 7 个工具（dsbox_* + dianshu_secure_usage），零桥路由", async (t) => {
@@ -164,7 +172,7 @@ test("市场行：工具撞名不再炸活整个组件，其余工具照常注�
   assert.equal(registrations.filter((r) => r.kind === "tool").length, 0);
   assert.equal(registrations.filter((r) => r.kind === "skills").length, 1, "技能供给照常注册");
   const skips = logs.filter((l) => /already registered by another row/.test(l));
-  assert.equal(skips.length, 12, "每个工具一条跳过留痕");
+  assert.equal(skips.length, 13, "每个工具一条跳过留痕");
   assert.match(skips[0], /dianshu_login/);
 });
 
@@ -201,7 +209,7 @@ test("市场行：宿主没有 webServer 缝时不崩溃（无头环境）", asy
   const { apply } = await freshModule("rows/market/index.js");
   const { ctx, registrations, routes } = fakeCtx({ webServer: false });
   apply(ctx, { apiUrl: "http://127.0.0.1:1" });
-  assert.equal(registrations.filter((r) => r.kind === "tool").length, 12, "无头环境工具照常");
+  assert.equal(registrations.filter((r) => r.kind === "tool").length, 13, "无头环境工具照常");
   assert.equal(routes.length, 0, "无头环境不注册路由");
 });
 
@@ -210,7 +218,7 @@ test("市场行：技能供给注册失败只降级，不影响工具", async (t
   const { apply } = await freshModule("rows/market/index.js");
   const { ctx, registrations, logs } = fakeCtx({ skills: false });
   apply(ctx, { apiUrl: "http://127.0.0.1:1" });
-  assert.equal(registrations.filter((r) => r.kind === "tool").length, 12, "工具照常注册");
+  assert.equal(registrations.filter((r) => r.kind === "tool").length, 13, "工具照常注册");
   assert.equal(registrations.filter((r) => r.kind === "skills").length, 0, "技能降级不注册");
   assert.ok(logs.some((l) => /skills seam unavailable/.test(l)));
 });

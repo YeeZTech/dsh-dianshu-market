@@ -16,14 +16,15 @@
 
 ## 三个组件，一次安装
 
-安装后在「设置 → 插件」里呈现为**三个独立开关的组件行**（v0.9.0 起
-每行有自己的名字、图标与说明；关掉任意一行只停止该组件的能力）：
+安装后在「设置 → 插件」里是**三条组件行、各自开关**（v0.9.7）。界面
+卡片只挂主行——宿主客户端加载器仅认裸包名行；kb/safe 两行是无界面
+的工具组件，配置走聊天 `dianshu_config`：
 
-| 组件行 | 名称 | 能力 | 工具数 |
-| --- | --- | --- | --- |
-| `dianshu-data` | 典枢数据市场 | 逛市场 / 账户 / 下载解密 / API 直调 / 本地分析 / 登录 | 12 |
-| `dianshu-safebox` | 典枢数据安全柜 | 安全柜查账与账单 PDF / dv 安全域与实例 / 服务器端 dianshu CLI 取数 | 7 |
-| `dianshu-lib` | 典枢知识库 | **预留**：官方测试环境未定版，激活不注册任何工具，可安全禁用 | 0 |
+| 组件 | 能力 | 工具数 |
+| --- | --- | --- |
+| 典枢数据市场 | 逛市场 / 账户 / 下载解密 / API 直调 / 本地分析 / 登录 / 配置 | 13 |
+| 典枢数据安全柜 | 安全柜查账与账单 PDF / dv 安全域与实例 / 服务器端 dianshu CLI 取数 | 7 |
+| 典枢知识库 | **预留**：官方测试环境未定版，激活不注册任何工具 | 0 |
 
 ## 特性一览
 
@@ -55,8 +56,8 @@
    - 从源码：`git clone` 后在仓库目录 `npm install`（会拉入唯一运行时依赖
      playwright-core，仅用于登录时拉起本机浏览器，不下载浏览器二进制），
      再走本地目录安装。
-   - ⚠️ 从 v0.8.x 升级请**先卸载再重装**：组件行名在 v0.9.0 改为子路径
-     入口，行信息只在安装时写入 profile，仅重启不会刷新。
+   - ⚠️ 升级请**先卸载再重装**：行信息只在安装时写入 profile，
+     仅重启不会刷新（v0.9.7 起为三行 `dianshu` / `dianshu-lib` / `dianshu-safebox`）。
 2. **登录**（全自动，无需复制任何东西）：
    - **插件页卡片**：设置 → 插件 → 典枢数据市场行，点「浏览器登录（推荐）」，
      在自动打开的窗口里正常登录（扫码/密码），凭证自动取回并绑定；
@@ -75,7 +76,7 @@
 
 完整说明书见 [docs/USAGE.md](./docs/USAGE.md)（[English](./docs/USAGE.en.md)）。
 
-## 数据市场组件 dianshu-data：12 工具
+## 数据市场组件：13 工具
 
 | 工具 | 作用 | 需要登录 |
 | --- | --- | --- |
@@ -91,8 +92,9 @@
 | `dianshu_data_inspect` | 本地数据探查（格式/列/预览） | 否 |
 | `dianshu_data_analyze` | 内存 SQLite 跑只读 SQL | 否 |
 | `dianshu_workspace` | 下载台账与工作区管理 | 否 |
+| `dianshu_config` | 聊天里查看/修改三个组件的配置项（等价设置页卡片） | 否 |
 
-## 数据安全柜组件 dianshu-safebox：7 工具
+## 数据安全柜组件：7 工具
 
 | 工具 | 作用 | 需要登录 |
 | --- | --- | --- |
@@ -104,13 +106,13 @@
 | `dsbox_config` | 通道就绪状态 / 保存 SSH 密码（绝不回显） | — |
 | `dianshu_secure_usage` | 安全可控的数据使用：在你指定的服务器上编排官方 dianshu CLI（体检/安装/登录/已购/下载） | 是（SSH） |
 
-## 配置（按组件行分置，全部热更新）
+## 配置（一份清单，全部热更新）
 
-v0.9.0 起每行只暴露**与自己有关**的配置字段，不再是一整张混合表；
-v0.9.2 起配置编辑区由插件自带——详情页配置卡 + 各组件行展开页，
-即时生效、走宿主官方持久化通道（不依赖宿主自动生成表单）：
+v0.9.7：设置页卡片只展示**登录 + 下载目录**；全量配置字段按三行分组，
+聊天工具 `dianshu_config` 查看/修改（set 省略 component 时同名键扇出）。
+配置编辑区由插件自带，即时生效、走宿主官方持久化通道：
 
-**典枢数据市场（dianshu-data）**
+**数据市场字段**
 
 | 字段 | 默认 | 说明 |
 | --- | --- | --- |
@@ -121,7 +123,7 @@ v0.9.2 起配置编辑区由插件自带——详情页配置卡 + 各组件行�
 | `downloadPollTimeoutMs` | `600000` | 下载等待链上发布上限 |
 | `helperPage` | `false` | 站点协助页回环登录（实验，待网页端上线） |
 
-**典枢数据安全柜（dianshu-safebox）**
+**数据安全柜字段**
 
 | 字段 | 默认 | 说明 |
 | --- | --- | --- |
@@ -131,7 +133,7 @@ v0.9.2 起配置编辑区由插件自带——详情页配置卡 + 各组件行�
 | `outputDir` | `~/Downloads/dianshu-market` | 账单 PDF 落 `<此目录>/dsbox-bills/` |
 | `requestTimeoutMs` | `30000` | 单请求超时毫秒 |
 
-**典枢知识库（dianshu-lib，预留）**：仅 `libBaseUrl`（转正后生效）。
+**知识库字段（预留）**：仅 `libBaseUrl`（转正后生效）。
 
 token 不进配置——存于 DSH 凭据体系（主站 `dianshu/token`、SSH 密码
 `dianshu/sshPassword` 两把独立记录），日志与对话不回显明文。
@@ -139,10 +141,10 @@ token 不进配置——存于 DSH 凭据体系（主站 `dianshu/token`、SSH �
 ## 项目结构
 
 ```text
-index.js              包根入口（转发到市场行；兼容旧 profile 行引用）
-rows/                 v0.9.0 组件行子路径入口（身份=模块，行级 locale/icon）
-  market/             数据市场：装配 12 工具 + 技能 + 登录卡片桥
-  safe/               数据安全柜：装配 7 工具（dv/CLI 的 SSH 配置在本行）
+index.js              包根入口（v0.9.7：主行=市场；kb/safe 各自成行）
+rows/                 组件模块（v0.9.0 拆分保留；不再是 profile 行入口）
+  market/             数据市场：装配 13 工具 + 技能 + 登录/配置桥
+  safe/               数据安全柜：装配 7 工具（dv/CLI 的 SSH 配置）
   kb/                 知识库：预留占位（不注册能力）
 lib/                  纯 Node 实现，零宿主依赖，可独立单测
   client.js           主站 API 客户端（信封/错误前缀与线上协议一致）
@@ -150,7 +152,7 @@ lib/                  纯 Node 实现，零宿主依赖，可独立单测
   pipeline.js chain.js kms.js       下载管线 / 链上发布 / OpenBao KMS
   sdk.js              数据 API 加密调用 SDK
   format.js           输出格式化（与官方客户端逐字符一致）
-  tools.js            市场 12 工具定义
+  tools.js            市场 13 工具定义
   dsbox-client.js dsbox-tools.js    安全柜 API 与 6 工具
   secure-usage.js ssh-exec.js       官方 CLI 的 SSH 编排通道
   analysis.js workspace.js          探查 / SQLite 分析 / 台账
@@ -160,7 +162,7 @@ lib/                  纯 Node 实现，零宿主依赖，可独立单测
 skills/               随包发布的技能（market/login/search/safe/usage）
 locale/  rows/*/locale/  中英文案（包级 + 行级）
 docs/  test/  scripts/  使用手册与 hero 图 / 289 项单测 / 测试桩
-cordis.patch.yml      一个包 = 三组件行（子路径 name：/market /kb /safe）
+cordis.patch.yml      单组件行（id=dianshu，name=裸包名——宿主只认这个）
 ```
 
 ## 安全与隐私

@@ -1,17 +1,18 @@
 /**
- * 典枢数据市场组件行（子路径入口 dsh-dianshu-market/market）
- * Dianshu MARKETPLACE component row (subpath entry).
+ * 典枢数据市场组件模块（v0.9.7 三行模式中的【主行】）。
+ * Dianshu MARKETPLACE module — the MAIN row of the v0.9.7 three-row layout.
  *
- * v0.9.0 组件化重构：一个包 = 三个 profile 行，每行用【子路径 name】
- * （dsh-dianshu-market/market、/kb、/safe）指向各自的模块。
- * 组件身份由「导入哪个模块」决定——不再依赖 config.component 判别字段，
- * 也不依赖宿主不保证暴露的 fiber.entry.id（v0.7.0 曾因后者三行全落
- * market 分支、重复注册崩溃）。
- * Subpath rows are the documented multi-plugin-per-package mechanism
- * (host-plugin.md): each subpath exports its own apply/Config/inject,
- * and the host resolves per-row locale/icon as `<subpath>/locale/*.json`
- * and `<subpath>/icon`. Identity is the module itself — no discriminator
- * field, no entry-id probing.
+ * 架构沿革：v0.9.0 曾把三组件拆成三条【子路径 name】行
+ * （dsh-dianshu-market/market、/kb、/safe）。但宿主
+ * @deepseek-ai/dsh-client-modules 的 exactPackageSpecifier 只认裸包名或
+ * @scope/名——带斜杠的行名会被静默跳过（不报错、不加载客户端），
+ * 登录卡与配置区自 v0.9.0 起消失即此因。v0.9.6 收回一行；v0.9.7 恢复
+ * 三组件展示，但只有【主行】用裸包名（id=dianshu、name=包名）——界面
+ * 卡片（登录 + 下载目录）全挂主行；kb/safe 两行保持子路径名，纯宿主
+ * 组件无界面（配置走聊天工具 dianshu_config），这是设计而非事故。
+ * History: v0.9.0's three subpath rows lost the client UI (the host loader
+ * silently skips non-bare names); v0.9.6 merged to one row; v0.9.7 restores
+ * three components but keeps UI duties on THIS bare-name main row only.
  *
  * 本文件与根 index.js、rows/<name>/index.js 是仅有的允许 import 宿主包
  * （@deepseek-ai/*）的入口模块；lib/* 保持零宿主依赖以便独立单测。
@@ -36,11 +37,12 @@ import { createChainClient } from "../../lib/chain.js";
 import { createKmsClient } from "../../lib/kms.js";
 import { createWorkspace } from "../../lib/workspace.js";
 import { makeBridgeRoutes } from "../../lib/web-api.js";
+import { makeConfigHandler } from "../../lib/config-api.js";
 import { browserLogin } from "../../lib/browser-login.js";
-// 兄弟行的 Config schema：配置桥需要三行的字段元数据（市场行统一挂载，
-// 服务全部三行）。kb/safe 模块无副作用，导入仅取其导出的 schema。
-// Sibling row schemas: the config bridge (mounted once on the market row)
-// serves all three rows; importing kb/safe modules is side-effect-free.
+// 兄弟模块的 Config schema：聊天工具 dianshu_config 聚合三行字段清单用，
+// kb/safe 模块导入无副作用（apply 不在这里调用，它们各有自己的行）。
+// Sibling schemas for the chat tool's three-row listing only; importing
+// these modules is side-effect-free (their apply runs in their own rows).
 import { Config as KB_CONFIG } from "../kb/index.js";
 import { Config as SAFE_CONFIG } from "../safe/index.js";
 import os from "node:os";
@@ -66,12 +68,10 @@ function expandHome(p) {
 }
 
 /**
- * 市场组件配置 schema（渲染进设置页，只有本行看得到这些字段）。
- * Market-row config schema — rendered into settings for THIS row only.
- * 全部 volatile：改动就地生效、不重启插件（configuration.md 语义）。
- * All volatile: edits apply in place, no restart.
+ * 市场组件自身字段（先建局部，最后与 kb/safe 字段合并成 union）。
+ * Market's own fields — merged with kb/safe into the union below.
  */
-export const Config = z.object({
+const MARKET_CONFIG = z.object({
   /** 主 API 域名（内网/测试环境可改）/ API base, editable for staging. */
   apiUrl: z
     .string()
@@ -111,6 +111,19 @@ export const Config = z.object({
     .description("下载时等待链上发布封装私钥的上限（毫秒，≥10000，默认 10 分钟）/ max wait for the on-chain sealed key during downloads (ms, ≥10000, default 10min)")
     .volatile(),
 });
+
+/**
+ * 市场行配置 schema（v0.9.7 三行模式：每行各管各的字段）。
+ * Marketplace row schema (v0.9.7: each row owns its own fields).
+ *
+ * 背景：宿主客户端加载器 exactPackageSpecifier 只认【裸包名】行 name，
+ * 子路径行的客户端被静默跳过——所以只有本行（id=dianshu、name=包名）
+ * 挂界面卡片；kb/safe 两行是纯宿主组件，没有卡片是设计如此。
+ * 聊天工具 dianshu_config 通过配置桥聚合三行（见下方 configRows）。
+ * Only this bare-name row can carry client UI; kb/safe rows are headless
+ * by design. The chat tool aggregates all three rows via the bridge.
+ */
+export const Config = MARKET_CONFIG;
 
 /**
  * 声明依赖的宿主服务缝 / host seams this row requires.
@@ -218,11 +231,28 @@ export function apply(ctx, config) {
   const getDownloadPollTimeoutMs = () =>
     Number(fieldVal(config?.downloadPollTimeoutMs, 600000)) || 600000;
 
+  // 配置桥三件套：行字段元数据 + 编辑器懒取 + 纯逻辑分发器。
+  // 同一份 handler 同时喂给设置页卡片（HTTP 桥）与聊天工具 dianshu_config。
+  // One config dispatcher feeds both the settings-page card (HTTP bridge)
+  // and the chat tool dianshu_config.
+  // 配置桥：v0.9.7 三行聚合——设置页卡片只查本行（dianshu），聊天工具
+  // dianshu_config 列全三行（kb/safe 行无界面，全靠聊天改）。
+  // Config bridge: the settings card reads this row only; the chat tool
+  // aggregates all three rows (kb/safe are headless, chat is their UI).
+  const configRows = [
+    { rowId: "dianshu", schema: Config },
+    { rowId: "dianshu-lib", schema: KB_CONFIG },
+    { rowId: "dianshu-safebox", schema: SAFE_CONFIG },
+  ];
+  const getConfigEditor = () => ctx.get("configEditor");
+  const handleConfig = makeConfigHandler({ rows: configRows, getConfigEditor, log });
+
   const specs = buildToolSpecs({
     client, tokens, log, chain, kms, workspace, getOutputDir,
     browserLoginImpl: loginImpl,
     getApiDataKeep,
     getDownloadPollTimeoutMs,
+    handleConfig,
   });
   registerTools(ctx, specs, log);
 
@@ -251,12 +281,8 @@ export function apply(ctx, config) {
       browserLoginImpl: loginImpl,
       // 配置桥：字段元数据来自各行自己的 Config schema；编辑器缝懒取。
       // Config bridge: metadata from each row's own schema; lazy seam.
-      configRows: [
-        { rowId: "dianshu-data", schema: Config },
-        { rowId: "dianshu-lib", schema: KB_CONFIG },
-        { rowId: "dianshu-safebox", schema: SAFE_CONFIG },
-      ],
-      getConfigEditor: () => ctx.get("configEditor"),
+      configRows,
+      getConfigEditor,
     });
     const disposers = [];
     for (const route of routes) {

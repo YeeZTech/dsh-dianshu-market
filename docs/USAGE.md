@@ -94,9 +94,9 @@ cookie token（典枢后端、尤其 KMS 只认这个），其次 localStorage t
 
 ## 3.5 数据安全柜组件（v0.8.0）+ 安全可控的数据使用
 
-安装后设置里有独立一行 `dianshu-safebox`。与主站**同一典枢账户**：主站登录后
-安全柜 API 直接可用；命令服务器（跑 `dv` / `dianshu` CLI 的 Linux 机器）
-走 SSH，需要一次性配置。
+安全柜是独立组件行（v0.9.7 三行模式，设置里可单独开关）。与主站**同一典枢
+账户**：主站登录后安全柜 API 直接可用；命令服务器（跑 `dv` / `dianshu`
+CLI 的 Linux 机器）走 SSH，需要一次性配置。
 
 - 一次性配置：对话里说「把 SSH 密码 1q2w… 存到典枢安全柜」（`dsbox_config`
   落库，绝不回显），或直接告诉助手设置里的 `dsboxCmdHost`（如
@@ -115,29 +115,32 @@ cookie token（典枢后端、尤其 KMS 只认这个），其次 localStorage t
   导入安全域实例后才能使用。
 - 安全边界：SSH 执行器带毁机命令黑名单（rm -rf /、mkfs、shutdown 等一律
   拒绝）；密码只进子进程环境/标准输入，不进命令行、日志与对话。
-- `dianshu-lib`（知识库）行现为**预留占位**：官方测试环境未定版，激活不
-  注册任何工具，可安全禁用；实现保留在仓库，站点转正后恢复。
+- 知识库组件现为**预留占位**：官方测试环境未定版，激活不注册任何工具；
+  实现保留在仓库，站点转正后恢复。
 
 ## 3.9 配置项在哪改
 
-v0.9.2 起配置编辑区由插件自带（不再依赖宿主的自动生成表单）：
+v0.9.7：设置页卡片只展示**登录**与**下载目录**两项（界面精简，其余
+字段暂不上卡片）；全量字段按组件行分组，聊天里 `dianshu_config`
+查看/修改。编辑区由插件自带（不依赖宿主的自动生成表单）：
 
-- **入口**：设置 → 插件 → 典枢数据市场 → 详情页的配置卡片；或点某个
-  组件行右侧的展开箭头，行页里同样有该行的配置区。
-- 市场行 6 项：`apiUrl`、`requestTimeoutMs`、`outputDir`（支持 `~/`
+- **入口**：设置 → 插件 → 典枢数据市场 → 详情页的登录卡 + 下载目录卡
+  （主行行展开页同款）；全量配置走聊天 `dianshu_config`
+  （action=get 按三行分组看清单；set 省略 component 时同名键**扇出**到
+  所有声明它的行——如 outputDir 会同时改市场行与安全柜行）。
+- 数据市场 6 项：`apiUrl`、`requestTimeoutMs`、`outputDir`（支持 `~/`
   前缀）、`apiDataKeep`（调用结果留档开关）、`downloadPollTimeoutMs`
   （链上发布等待上限）、`helperPage`（登录协助页实验开关，默认关）。
-- 安全柜行 5 项：`dsboxApiUrl`、`dsboxCmdHost`、`dsboxCmdUser`、
-  `outputDir`（账单 PDF 落盘根目录）、`requestTimeoutMs`。
-- 知识库行 1 项：`libBaseUrl`（转正后指向正式站点即可）。
+- 数据安全柜 3 项：`dsboxApiUrl`、`dsboxCmdHost`、`dsboxCmdUser`
+  （`outputDir` / `requestTimeoutMs` 与市场共用同一字段）。
+- 知识库 1 项：`libBaseUrl`（转正后指向正式站点即可）。
 - 全部字段即时生效（volatile），无需重启；「恢复默认」清除自定义值。
 - 写入走宿主官方配置通道（configEditor），与设置页同一条持久化链路，
   重启后保留。
 
-升级注意：v0.9.0 起组件行改为**子路径入口**（`dsh-dianshu-market/market` 等），
-行信息在安装时写入 profile——**请先卸载再重装**本插件，仅重启不会刷新
-行显示；重装后每行有独立的名字、图标与配置编辑区（旧行 id 保持不变，
-开关状态不丢）。日常代码更新仍是符号链接直改直生效，重启 DSH 即可。
+升级注意：行信息在安装时写入 profile——**请先卸载再重装**本插件，
+仅重启不会刷新行（v0.9.7 为三行 `dianshu` / `dianshu-lib` /
+`dianshu-safebox`，v0.9.6 的单行会被替换）。日常代码更新仍是符号链接直改直生效，重启 DSH 即可。
 
 ## 4. 分析：探查与 SQL
 
@@ -148,6 +151,7 @@ v0.9.2 起配置编辑区由插件自带（不再依赖宿主的自动生成表�
   表名 = 文件名（去扩展名），列名 = 表头；值是文本存储，
   数字比较用 `CAST(col AS REAL)`。
 - 「之前下载过什么？」→ `dianshu_workspace(action="list")`
+- 「典枢的配置项现在是什么 / 把输出目录改成 …」→ `dianshu_config`（get 看清单，set 修改；value=null 恢复默认，等价设置页卡片）
 
 三个工具都只碰本机文件，不会上传任何数据。
 

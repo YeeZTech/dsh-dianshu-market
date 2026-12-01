@@ -2,13 +2,73 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.9.8] - 2026-12-01
+
+### 新增 / Added
+- 登录卡片 token 回显：已登录/已过期状态下，状态徽章旁显示脱敏 token 芯片（前4…后4，等宽字体，仅展示不复制）。Sign-in card now shows a masked token chip (first4…last4) next to the status badge.
+- 手动绑定成功后改走一次 status 刷新，芯片即时出现。Manual bind now refreshes status so the chip appears immediately.
+
+## [0.9.7] - 2026-12-01
+
+### 组件恢复三行 + 设置界面精简美化（按用户反馈）
+
+- **三行回归，界面集中主行**：`cordis.patch.yml` 恢复三条组件行——
+  `dianshu`（name=裸包名，典枢数据市场）、`dianshu-lib`
+  （name=`dsh-dianshu-market/kb`，知识库预留）、`dianshu-safebox`
+  （name=`dsh-dianshu-market/safe`，数据安全柜 7 工具）。设置页重新
+  出现三个可独立开关的组件；v0.9.6 的「一行组合激活」退役。
+- **为什么界面只挂主行**：宿主客户端加载器只认裸包名行（见 0.9.6 条目），
+  子路径行拿不到客户端——kb/safe 本就是无界面工具组件，配置走聊天工具
+  `dianshu_config`，这是设计而非缺陷。登录卡 + 下载目录卡全部挂主行
+  （详情页与行页同款）。
+- **设置 UI 精简**（用户要求：只留登录配置与下载目录，其余暂不展示）：
+  配置区新增字段白名单，市场卡只渲染「下载目录」一项，路径以等宽芯片
+  展示、自定义/默认有标记，留空保存即恢复默认；apiUrl、超时、留档开关
+  等仍在 schema 内，聊天里 `dianshu_config` 可改。
+- **`dianshu_config` 三行聚合**：`action=get` 按组件行分组列出全部字段；
+  `action=set` 省略 `component` 时**扇出**写入所有声明该字段的行
+  （`outputDir` 同存于市场行与安全柜行，改「下载目录」一次改齐），
+  显式指定则只写该行。配置桥 `/api/dianshu-bridge/config` 同步支持。
+- **卡片美化**：登录卡头部整合状态徽章与退出按钮、分区小标题、分隔线；
+  按钮/输入框加 hover/focus 态与主按钮投影，卡片圆角与层次加深，
+  明暗主题皆用半透明色保证可读。
+- 每行 config 块恰覆盖该行模块 schema（manifest 测试逐行 deepEqual 守护）；
+  子路径行**禁止**出现 client 导出（防再次误挂界面）。299 项测试全绿。
+- ⚠️ **升级必读**：行结构变化（一行→三行），请**先卸载再重装**本插件
+  （本地目录安装），然后重启 DSH。仅重启不会刷新行。
+
+## [0.9.6] - 2026-12-01
+
+### 修复（登录卡/配置区消失——真凶定位并根治）
+
+- **真凶（宿主源码实锤）**：`@deepseek-ai/dsh-client-modules` 的
+  `exactPackageSpecifier` 只认「裸包名」或「@scope/名」两种行 name；
+  v0.9.0 引入的子路径行名（`dsh-dianshu-market/market|kb|safe`）在客户端
+  脚本解析阶段就被**静默跳过**（返回 void，不报错、不加载）——登录卡与
+  配置区从此消失。0.9.4 的 exports 补丁、0.9.5 的多 id 注册都治不了它：
+  行 name 带斜杠，宿主根本不去取脚本。
+- **修复：回归宿主唯一支持的单行形态。** profile 只有一条组件行
+  （id=`dianshu`，name=包名）；根 `index.js` 组合激活三个组件模块
+  （市场 13 工具 + 安全柜 7 工具 + 知识库预留 0），配置字段合并为一份
+  union schema，同时喂给宿主自动表单、`/api/dianshu-bridge/config`
+  配置桥与聊天工具 `dianshu_config`（component 参数缺省 `dianshu`）。
+- 设置页呈现：一条「典枢数据市场」行 + 详情页一张「登录卡 + 全量配置」
+  页（行页同款）。知识库仍是预留占位（不注册卡片，避免 404）。
+- 测试契约同步：manifest（单行 name/id/config union 覆盖）、entry
+  （组合激活 20 工具 5 路由）、browser（单 id 注册、两个座位
+  `dsh-dianshu-market` 与 `#dianshu`）。298 项全绿。
+- ⚠️ **升级必读**：行结构再次变化（三行→一行），请**先卸载再重装**
+  本插件（本地目录安装即可），然后重启 DSH。仅重启不会刷新行。
+
 ## [0.9.5] - 2026-12-01
 
-### 诊断与修复尝试（配置区/登录卡仍不显示）
+### 修复（配置区/登录卡不显示——机制级修复）
 
-- 事实核对：0.9.4 的 client 子路径已确认装进安装副本（profiles/desktop/node_modules，version 0.9.4、四条 client exports 俱在），但界面依旧无卡片 → 「宿主按 `<行模块名>/client` 取脚本」的推断被证伪或不止于此。
-- 对照本机三个正常工作的插件（archive-manager / free-search / skills-manager）：包声明结构与我们一致（`./client` + `dsh.client.platform:"web"`）；其中用 `ctx.slots` 的两个都在 `dsh.client.inject` 里显式声明了 `@deepseek-ai/dsh-client-ui-slots`，我们没有 → 本版补上（slots 缝缺失时 apply 会静默退出，正是现有症状之一）。
-- 新增加载信标：客户端包被 import / apply 被调用 / 座位注册成功三个时点各写一条 localStorage（`dianshu-client-boot|apply|seated`），宿主吞错也能远程取证——下次重启打开插件页后，直接读渲染进程本地存储即可定位断在哪一环。
+- 对照本机三个正常工作的插件（archive-manager / free-search / dshmarket）：它们的客户端脚本都以 `id = 包名` 注册，且行 name 也等于包名（根模块）。本包 0.9.0 起行 name 变为子路径模块（`dsh-dianshu-market/market|kb|safe`），而脚本只登记了根 id——宿主按行模块名取到脚本后 id 配对失败，静默丢弃。这解释了 0.9.4 补 exports 仍无效（文件取得到，配对不上）。
+- 修复一：同一 factory 现在以四个 id 各注册一次（包根 + 三个行模块名），并加全局 once 守卫——无论宿主命中哪个 id，座位只挂一次，绝不重复注册。
+- 修复二：`dsh.client.inject` 显式声明 `@deepseek-ai/dsh-client-ui-slots`（对照 skills-manager / connect-trae 两个用 slots 的插件都显式声明，此前缺失会让 apply 走「slots 不可用」静默退出分支）。
+- 新增工具 `dianshu_config`（市场组件第 13 个工具）：聊天里直接 get/set 三个组件的全部配置项，与设置页卡片同一条持久化链路（configEditor），value=null 恢复默认。界面之外从此有兜底入口。
+- 诊断信标：客户端包被加载 / apply 被调用 / 座位注册成功三个时点各写一条 localStorage（`dianshu-client-boot|apply|seated`），宿主吞错也能远程取证。
 
 ## [0.9.4] - 2026-12-01
 

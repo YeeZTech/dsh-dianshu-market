@@ -2,40 +2,42 @@
 # DSH bundle patch for Dianshu (loaded automatically when enabled; do not
 # hand-edit indentation).
 #
-# 一个包 = 三个组件行（v0.9.0 起用【子路径 name】）：每行导入自己的模块，
-# 组件身份、行标题/描述/图标都按子路径解析（<name>/locale/*.json、
-# <name>/icon），三行在设置里各显示各的。
-# One package = three component rows via subpath names; identity, locale
-# and icon all resolve per subpath.
+# v0.9.7 三行模式（带约束）：
+#   · 第一行 name=裸包名——这是宿主客户端加载器唯一认的形态，登录卡与
+#     配置卡只挂在这一行（bundle 详情页 + 本行行页）。
+#   · 后两行 name=子路径模块——纯宿主侧组件（工具/占位），宿主会静默
+#     跳过它们的客户端，这是【设计如此】，不是 bug：它们本来就不需要
+#     界面卡片，配置走聊天工具 dianshu_config。
+# Three rows since v0.9.7, with one rule: ONLY the bare-package-name row
+# can carry client UI (the host loader silently skips subpath-name rows —
+# by design here, the other two components are headless tool sets).
 #
-# 每行的 config: 是本组件【设置页字段的默认值清单】——设置页按行 config
-# 渲染可编辑表单（profile 里同 id 的行配置仍可整体覆盖；改行 name 需卸载
-# 重装，改 config 默认值只需重启）。
-# Each row's `config:` block is the DEFAULT FIELD LIST the Settings form
-# renders for that row (same-id profile rows can still override; changing
-# row names needs a reinstall, changing defaults only a restart).
+# config: 是设置页字段的【默认值清单】；profile 里同 id 行的配置可整体
+# 覆盖；改行 name/id 需卸载重装，改默认值只需重启。
+# `config:` lists DEFAULT field values; a same-id profile row can override;
+# changing ids/names needs reinstall, changing defaults only needs restart.
 - insert:
-    # ① 数据市场：浏览/账户/下载解密/API 直调/本地分析。
-    - id: dianshu-data
-      name: 'dsh-dianshu-market/market'
+    - id: dianshu
+      name: 'dsh-dianshu-market'
       config:
-        apiUrl: https://api.dianshudata.com    # 主 API 域名（内网/测试环境改这里，热生效）
+        # 典枢数据市场 / marketplace（登录卡 + 下载目录配置都在这行）
+        apiUrl: https://api.dianshudata.com    # 主 API 域名（内网/测试环境改这里，热生效；界面不展示，聊天里 dianshu_config 可改）
         requestTimeoutMs: 30000                # 单请求超时毫秒 / per-request timeout
-        outputDir: ~/Downloads/dianshu-market  # 下载落 <此目录>/downloads/，API 结果落 <此目录>/api-data/
+        outputDir: ~/Downloads/dianshu-market  # 下载落 <此目录>/downloads/，API 结果落 <此目录>/api-data/（配置卡唯一展示的路径项）
         apiDataKeep: true                      # call_api 结果留档 api-data/（false 关闭落盘）
         downloadPollTimeoutMs: 600000          # 下载等待链上发布上限毫秒（默认 10 分钟）
         helperPage: false                      # 站点协助页回环登录（实验，待网页端上线再开）
-    # ② 知识库（数据词元）：官方测试环境未定版，仅保留基础域名配置。
     - id: dianshu-lib
       name: 'dsh-dianshu-market/kb'
       config:
-        libBaseUrl: https://test-lib.dianshudata.com  # 知识库测试环境域名（转正后改正式域名）
-    # ③ 数据安全柜：查账/账单/dv 安全域/服务器端 dianshu CLI 取数。
+        # 典枢知识库（数据词元）：官方测试环境未定版，仅保留域名配置
+        libBaseUrl: https://test-lib.dianshudata.com  # 知识库站点域名（转正后改正式域名）
     - id: dianshu-safebox
       name: 'dsh-dianshu-market/safe'
       config:
+        # 典枢数据安全柜 / safe box（无界面卡，配置全部走 dianshu_config）
         dsboxApiUrl: https://dsbox-api.dianshudata.com  # 安全柜 API 域名
         dsboxCmdHost: ''                                 # 命令服务器 SSH 目标（如 ubuntu@10.10.10.52；留空则 dv/CLI 功能提示未配置）
         dsboxCmdUser: ubuntu                             # dsboxCmdHost 未写 user@ 时的登录用户
-        outputDir: ~/Downloads/dianshu-market            # 账单 PDF 落 <此目录>/dsbox-bills/
-        requestTimeoutMs: 30000                          # 单请求超时毫秒
+        outputDir: ~/Downloads/dianshu-market            # 账单落 <此目录>/dsbox-bills/（与市场共用同一根目录）
+        requestTimeoutMs: 30000                          # 单请求超时毫秒 / per-request timeout

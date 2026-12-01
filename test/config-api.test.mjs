@@ -100,8 +100,37 @@ test("handleConfig set：写 override 键并保留其他键", async () => {
     getConfigEditor: () => editor,
   });
   const out = await handle({ action: "set", rowId: "dianshu-data", key: "requestTimeoutMs", value: "60000" });
-  assert.deepEqual(out, { ok: true, rowId: "dianshu-data", key: "requestTimeoutMs", value: 60000 });
+  assert.deepEqual(out, { ok: true, key: "requestTimeoutMs", results: [{ rowId: "dianshu-data", value: 60000 }] });
   assert.deepEqual(editor.edits[0], { apiUrl: "https://keep-me", requestTimeoutMs: 60000 });
+});
+
+test("handleConfig set 省略 rowId → 扇出到所有声明该 key 的行", async () => {
+  // v0.9.7：outputDir 同存于市场行与安全柜行，聊天里改「下载目录」要一次改齐。
+  // Omitting rowId fans out to every row declaring the key.
+  const editor = {
+    edits: [],
+    configuration: () => [
+      { entry: { options: { id: "dianshu", config: {} }, fiber: { state: "ACTIVE" } }, inherited: {}, override: {} },
+      { entry: { options: { id: "dianshu-safebox", config: {} }, fiber: { state: "ACTIVE" } }, inherited: {}, override: {} },
+    ],
+    edit: async (entry, change) => { editor.edits.push(change(entry.options.config ?? {}, {})); },
+  };
+  const handle = makeConfigHandler({
+    rows: [
+      { rowId: "dianshu", schema: fakeSchema() },
+      { rowId: "dianshu-safebox", schema: fakeSchema() },
+      { rowId: "dianshu-lib", schema: { dict: { libBaseUrl: { type: "string", default: "x", meta: { volatile: true, description: "d" } } } } },
+    ],
+    getConfigEditor: () => editor,
+  });
+  const out = await handle({ action: "set", key: "apiUrl", value: "https://both" });
+  assert.equal(out.ok, true);
+  assert.deepEqual(out.results.map((r) => r.rowId).sort(), ["dianshu", "dianshu-safebox"]);
+  assert.equal(out.results[0].value, "https://both");
+  assert.equal(editor.edits.length, 2, "两行各写一次");
+  const miss = await handle({ action: "set", key: "nope", value: 1 });
+  assert.equal(miss.ok, false);
+  assert.match(miss.message, /未知字段/);
 });
 
 test("handleConfig set value:null → 删除该 override 键（回落 inherited/默认）", async () => {

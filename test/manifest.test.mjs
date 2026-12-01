@@ -31,39 +31,46 @@ test("package.json 基本形态：ESM + 顶层 exports + 宿主包零 runtime de
   }
 });
 
-test("dsh.bundle.patch：v0.9.0 子路径行名 + exports 一一对应", () => {
+test("dsh.bundle.patch：v0.9.7 三行——有且仅有一行裸包名（UI 主行）", () => {
   const patchRel = pkg.dsh?.bundle?.patch;
   assert.ok(patchRel, "dsh.bundle.patch 必填");
   const patch = readFileSync(join(ROOT, patchRel.replace(/^\.\//, "")), "utf8");
-  // 行 name = 包名/子路径；子路径必须在 exports 里有入口（安装即解析，
-  // 缺入口 = 三行全部激活失败——这是重构后最致命的清单错误）。
-  // Row names are subpath specifiers; each MUST have an exports entry,
-  // otherwise activation fails at import time for every row.
+  // 宿主 @deepseek-ai/dsh-client-modules 的 exactPackageSpecifier 只认
+  // 裸包名/@scope 名：带斜杠的子路径行名会让客户端脚本被【静默跳过】
+  // （v0.9.0~0.9.5 登录卡与配置区消失的真凶）。行 name 必须恰为包名。
+  // The host client loader accepts ONLY bare package names as row `name`;
+  // subpath names silently kill the settings UI (v0.9.0 regression).
   const names = [...patch.matchAll(/name:\s*'([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual(names, [
-    `${pkg.name}/market`,
-    `${pkg.name}/kb`,
-    `${pkg.name}/safe`,
-  ], "三行应指向 /market /kb /safe 子路径");
+  // 恰好一行 name=裸包名（客户端唯一认的形态，UI 全挂它）；其余行必须是
+  // 本包的子路径模块名（宿主静默跳过其客户端=纯工具组件，设计如此）。
+  // Exactly ONE bare-name row carries the UI; other rows are subpath
+  // modules of this package (headless by design — loader skips them).
+  assert.equal(names.filter((n) => n === pkg.name).length, 1, "必须恰有一行 name=裸包名");
   for (const n of names) {
-    const sub = n.slice(pkg.name.length); // "/market" 等
-    assert.ok(pkg.exports[`.${sub}`], `exports 缺 .${sub} 入口`);
-    assert.ok(existsSync(join(ROOT, pkg.exports[`.${sub}`])), `入口文件缺失：${pkg.exports[`.${sub}`]}`);
+    assert.ok(n === pkg.name || n.startsWith(pkg.name + "/"), `行 name 越界：${n}`);
+    assert.ok(!pkg.exports[`./${n.slice(pkg.name.length + 1)}/client`], "子路径行不得导出 client");
   }
-  // 身份不再靠 config.component（子路径模块本身就是身份）。
-  // No discriminator config needed — the subpath module IS the identity.
-  assert.ok(!/component:/.test(patch), "patch 不应再写 config.component");
-  assert.equal((patch.match(/- id:/g) || []).length, 3, "三行组件");
+  assert.equal(names.length, (patch.match(/- id:/g) || []).length, "name 与 id 行数一致");
+  assert.ok(pkg.exports["."], "exports 必须有点入口");
+  assert.ok(existsSync(join(ROOT, pkg.exports["."])), "根入口文件缺失");
+  assert.ok(pkg.exports["./client"], "裸包名行必须有 ./client（登录卡+配置卡）");
+  assert.ok(!/component:/.test(patch), "patch 不该有 config.component 判别字段");
+  assert.equal(names.length, 3, "三行组件");
 });
 
 test("行级 locale/icon 导出齐备（设置页三行各显示各的标题）", () => {
   // 宿主按 <子路径>/locale/*.json 与 <子路径>/icon 解析行级元数据
   // （readPluginMeta 实测支持子路径 specifier）。
   // The host resolves per-row locale/icon from the subpath specifier.
-  for (const sub of ["market", "kb", "safe"]) {
+  // market 行 = 裸包名主行，元数据走包根 ./locale + icon + ./client；
+  // kb/safe 是子路径行，元数据走 ./<sub>/locale + ./<sub>/icon，且【没有】
+  // client 导出（上一条测试已断言）——宿主取不到客户端即无界面组件。
+  // The bare row uses root locale/icon/client; subpath rows expose
+  // locale/icon only and deliberately have no client export.
+  for (const sub of ["kb", "safe"]) {
     assert.ok(pkg.exports[`./${sub}/locale/*.json`], `exports 缺 ./${sub}/locale/*.json`);
     assert.ok(pkg.exports[`./${sub}/icon`], `exports 缺 ./${sub}/icon`);
-    assert.equal(pkg.exports[`./${sub}/client`], "./lib/browser.js", `exports 缺 ./${sub}/client（宿主按行模块名取客户端脚本）`);
+    assert.equal(pkg.exports[`./${sub}/client`], undefined, `子路径行不该有 client 导出：${sub}`);
     for (const lang of ["zh", "en"]) {
       const p = join(ROOT, "rows", sub, "locale", `${lang}.json`);
       assert.ok(existsSync(p), `缺 ${p}`);
@@ -176,12 +183,10 @@ test("dsh.client：inject 必须含 renderer（ctx.slots 的来源），platform
   assert.ok(client.inject.includes("@deepseek-ai/dsh-client-ui-plugin-manager"));
 });
 
-test("cordis.patch.yml：三组件行 id 唯一且与 v0.8.1 命名一致", () => {
-  // id 保持稳定（profile 开关状态按 id 记忆）；name 才是子路径。
-  // Row ids stay stable across the rename (toggles are keyed by id).
+test("cordis.patch.yml：三行 id（开关状态按 id 记忆）", () => {
   const patch = readFileSync(join(ROOT, "cordis.patch.yml"), "utf8");
   const ids = [...patch.matchAll(/-\s+id:\s*([\w-]+)/g)].map((m) => m[1]);
-  assert.deepEqual(ids, ["dianshu-data", "dianshu-lib", "dianshu-safebox"]);
+  assert.deepEqual(ids, ["dianshu", "dianshu-lib", "dianshu-safebox"]);
 });
 
 test("组件配置字段各归各行（v0.9.0：market/kb/safe 独立 Config）", () => {
@@ -200,36 +205,28 @@ test("组件配置字段各归各行（v0.9.0：market/kb/safe 独立 Config）"
   assert.ok(market.includes('path.join(os.homedir(), "Downloads", "dianshu-market")'), "输出目录默认 dianshu-market");
 });
 
-test("cordis.patch.yml：每行 config 默认值块覆盖该组件全部 Config 字段", () => {
-  // 设置页按【行 config 里出现的键】渲染可编辑表单（宿主行为，mnemon/
-  // free-search 同款做法）；v0.9.0 拆行时误删 config 块导致字段消失。
-  // The Settings form renders the keys declared in each row's config block
-  // (host behavior; same as dsh-mnemon / dsh-free-search). v0.9.0 deleted
-  // those blocks and the form went blank — this test locks them in.
+test("cordis.patch.yml：每行 config 块恰覆盖该行模块的 Config 字段", () => {
+  // v0.9.7 三行：config 块是各行的默认值清单，必须与对应模块 schema
+  // 一一对应（多键=幽灵字段，少键=该字段没有展示默认值）。
+  // Per-row config blocks must exactly match each row module's schema.
   const patch = readFileSync(join(ROOT, "cordis.patch.yml"), "utf8");
-  const blocks = {};
+  const blocks = new Map();
   let current = null;
   for (const line of patch.split("\n")) {
     const id = line.match(/^\s*-\s+id:\s*([\w-]+)/);
-    if (id) {
-      current = id[1];
-      blocks[current] = [];
-      continue;
-    }
+    if (id) { current = id[1]; blocks.set(current, []); continue; }
     if (!current) continue;
     const key = line.match(/^\s{8}([A-Za-z]\w*):/); // config 层缩进 8 空格
-    if (key) blocks[current].push(key[1]);
+    if (key) blocks.get(current).push(key[1]);
   }
-  const fieldsOf = (sub) => {
+  const fieldsOf = (sub, varName) => {
     const src = readFileSync(join(ROOT, "rows", sub, "index.js"), "utf8");
-    const cfg = src.match(/const Config = z\.object\(\{([\s\S]*?)\n\}\)/);
-    assert.ok(cfg, `${sub} 未找到 Config schema 块`);
-    return [...cfg[1].matchAll(/^ {2}([A-Za-z]\w*): z/gm)].map((m) => m[1]).sort();
+    const cfg = src.match(new RegExp(`const ${varName} = z\\.object\\(\\{([\\s\\S]*?)\\n\\}\\)`));
+    assert.ok(cfg, `${sub} 未找到 ${varName} schema 块`);
+    return [...cfg[1].matchAll(/^ {2}([A-Za-z]\w*): z/gm)].map((m) => m[1]);
   };
-  const expect = { "dianshu-data": "market", "dianshu-lib": "kb", "dianshu-safebox": "safe" };
-  for (const [rowId, sub] of Object.entries(expect)) {
-    assert.ok(blocks[rowId], `patch 行 ${rowId} 缺 config 块`);
-    const declared = [...blocks[rowId]].sort();
-    assert.deepEqual(declared, fieldsOf(sub), `${rowId} 的 config 键要与 rows/${sub} Config 字段一一对应`);
-  }
+  assert.deepEqual([...blocks.keys()], ["dianshu", "dianshu-lib", "dianshu-safebox"]);
+  assert.deepEqual([...blocks.get("dianshu")].sort(), fieldsOf("market", "MARKET_CONFIG").sort(), "dianshu 行 config≠market schema");
+  assert.deepEqual([...blocks.get("dianshu-lib")].sort(), fieldsOf("kb", "Config").sort(), "dianshu-lib 行 config≠kb schema");
+  assert.deepEqual([...blocks.get("dianshu-safebox")].sort(), fieldsOf("safe", "Config").sort(), "dianshu-safebox 行 config≠safe schema");
 });
