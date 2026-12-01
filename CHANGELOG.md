@@ -2,6 +2,21 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.9.1] - 2026-12-01（设置页字段回归修复）
+
+### 修复 / Fixed
+- **设置页配置项恢复**：v0.9.0 拆行时删掉了 bundle patch 里各行的 `config:`
+  默认值块，而宿主设置页正是按行 config 的键渲染表单（dsh-mnemon /
+  dsh-free-search 同款做法），导致三行全部"没有配置"。现在每行声明自己
+  的全量默认字段（市场 6 项 / 安全柜 5 项 / 知识库 1 项），带注释。
+  v0.9.0 dropped the per-row `config:` default blocks from the bundle patch
+  — but the Settings form renders exactly the keys declared there (same as
+  dsh-mnemon / dsh-free-search), so every row lost its fields. Each row now
+  declares its full default field list again.
+- **`~/` 路径展开**：outputDir 等配置支持 `~` 前缀（宿主原样透传字符串，
+  插件侧自行展开到家目录）。
+- 新增 manifest 测试锁定「patch config 键 == 各组件 Config 字段」一致性。
+
 ## [0.9.0] - 2026-12-01（三行独立身份 + 详情页升级）
 
 ### 新增 / Added

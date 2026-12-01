@@ -192,3 +192,37 @@ test("组件配置字段各归各行（v0.9.0：market/kb/safe 独立 Config）"
   assert.ok(!market.includes("component:"), "market 不该再有 component 字段");
   assert.ok(market.includes('path.join(os.homedir(), "Downloads", "dianshu-market")'), "输出目录默认 dianshu-market");
 });
+
+test("cordis.patch.yml：每行 config 默认值块覆盖该组件全部 Config 字段", () => {
+  // 设置页按【行 config 里出现的键】渲染可编辑表单（宿主行为，mnemon/
+  // free-search 同款做法）；v0.9.0 拆行时误删 config 块导致字段消失。
+  // The Settings form renders the keys declared in each row's config block
+  // (host behavior; same as dsh-mnemon / dsh-free-search). v0.9.0 deleted
+  // those blocks and the form went blank — this test locks them in.
+  const patch = readFileSync(join(ROOT, "cordis.patch.yml"), "utf8");
+  const blocks = {};
+  let current = null;
+  for (const line of patch.split("\n")) {
+    const id = line.match(/^\s*-\s+id:\s*([\w-]+)/);
+    if (id) {
+      current = id[1];
+      blocks[current] = [];
+      continue;
+    }
+    if (!current) continue;
+    const key = line.match(/^\s{8}([A-Za-z]\w*):/); // config 层缩进 8 空格
+    if (key) blocks[current].push(key[1]);
+  }
+  const fieldsOf = (sub) => {
+    const src = readFileSync(join(ROOT, "rows", sub, "index.js"), "utf8");
+    const cfg = src.match(/const Config = z\.object\(\{([\s\S]*?)\n\}\)/);
+    assert.ok(cfg, `${sub} 未找到 Config schema 块`);
+    return [...cfg[1].matchAll(/^ {2}([A-Za-z]\w*): z/gm)].map((m) => m[1]).sort();
+  };
+  const expect = { "dianshu-data": "market", "dianshu-lib": "kb", "dianshu-safebox": "safe" };
+  for (const [rowId, sub] of Object.entries(expect)) {
+    assert.ok(blocks[rowId], `patch 行 ${rowId} 缺 config 块`);
+    const declared = [...blocks[rowId]].sort();
+    assert.deepEqual(declared, fieldsOf(sub), `${rowId} 的 config 键要与 rows/${sub} Config 字段一一对应`);
+  }
+});

@@ -38,6 +38,14 @@ const LOG = "dianshu";
  *  Default output dir; billing PDFs land in its dsbox-bills/ subdir. */
 const DEFAULT_OUTPUT_DIR = path.join(os.homedir(), "Downloads", "dianshu-market");
 
+/** 展开开头的 ~ / expand a leading ~ to the home directory. */
+function expandHome(p) {
+  if (typeof p !== "string" || !p) return p;
+  if (p === "~") return os.homedir();
+  if (p.startsWith("~/") || p.startsWith("~\\")) return path.join(os.homedir(), p.slice(2));
+  return p;
+}
+
 /**
  * 安全柜组件配置 schema / safe-box config schema (this row only).
  * 全部 volatile：改动就地生效。
@@ -177,7 +185,7 @@ export function apply(ctx, config) {
     ssh,
     sshTokens,
     getSshInfo,
-    getOutputDir: () => fieldVal(config?.outputDir, DEFAULT_OUTPUT_DIR),
+    getOutputDir: () => expandHome(fieldVal(config?.outputDir, DEFAULT_OUTPUT_DIR)),
     log,
   });
   specs.push(...buildSecureUsageSpecs({

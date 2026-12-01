@@ -51,6 +51,14 @@ const LOG = "dianshu";
  */
 const DEFAULT_OUTPUT_DIR = path.join(os.homedir(), "Downloads", "dianshu-market");
 
+/** 展开开头的 ~ / expand a leading ~ to the home directory. */
+function expandHome(p) {
+  if (typeof p !== "string" || !p) return p;
+  if (p === "~") return os.homedir();
+  if (p.startsWith("~/") || p.startsWith("~\\")) return path.join(os.homedir(), p.slice(2));
+  return p;
+}
+
 /**
  * 市场组件配置 schema（渲染进设置页，只有本行看得到这些字段）。
  * Market-row config schema — rendered into settings for THIS row only.
@@ -187,7 +195,9 @@ export function apply(ctx, config) {
     log,
   });
   const kms = createKmsClient({ log });
-  const getOutputDir = () => fieldVal(config?.outputDir, DEFAULT_OUTPUT_DIR);
+  // 用户在设置里可填 ~/ 前缀路径；宿主原样透传字符串，这里自行展开。
+  // The host passes config strings verbatim, so expand a leading ~/ here.
+  const getOutputDir = () => expandHome(fieldVal(config?.outputDir, DEFAULT_OUTPUT_DIR));
   const workspace = createWorkspace({ getOutputDir });
 
   // 登录实现包一层：helperPage 是 volatile 配置，调用时读最新值。
