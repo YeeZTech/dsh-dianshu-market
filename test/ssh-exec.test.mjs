@@ -5,7 +5,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { shQuote, isDenied, createSshRunner, SshExecError } from "../lib/ssh-exec.js";
+import { shQuote, isDenied, createSshRunner, SshExecError, parseTarget } from "../lib/ssh-exec.js";
+
+test("parseTarget：0.9.10 保留 user@ 前缀；显式 user 优先；缺省 root", () => {
+  assert.deepEqual(parseTarget("203.0.113.10"), { host: "203.0.113.10", user: "root" });
+  assert.deepEqual(parseTarget("ubuntu@203.0.113.10"), { host: "203.0.113.10", user: "ubuntu" });
+  assert.deepEqual(parseTarget("ssh://admin@host.example"), { host: "host.example", user: "admin" });
+  assert.deepEqual(parseTarget("ubuntu@203.0.113.10", "ops"), { host: "203.0.113.10", user: "ops" });
+  assert.deepEqual(parseTarget("root@203.0.113.10"), { host: "203.0.113.10", user: "root" });
+  assert.throws(() => parseTarget("bad:port"), /不合法/);
+  assert.throws(() => parseTarget(""), /缺少服务器地址/);
+});
 
 /* ── 纯函数 ─────────────────────────────────────────────── */
 
@@ -38,6 +48,10 @@ function fakeSpawn(spec = {}) {
     child.cmd = cmd;
     child.args = args;
     child.opts = opts;
+    // spec.codes：按 spawn 次序给退出码（sudo 探测=第 1 次，主命令=第 2 次），
+    // 越界沿用最后一个；缺省用 spec.code。
+    // spec.codes: per-spawn exit codes (probe first, then the main command).
+    child.spawnIndex = children.length;
     child.killed = null;
     child.kill = (sig) => { child.killed = sig ?? "SIGTERM"; };
     child.stdout = new EventEmitter();
@@ -55,7 +69,10 @@ function fakeSpawn(spec = {}) {
       process.nextTick(() => child.emit("error", new Error(spec.spawnError)));
       return child;
     }
-    const exitCode = spec.code === undefined ? 0 : spec.code;
+    const codeSeq = spec.codes;
+    const exitCode = codeSeq
+      ? codeSeq[Math.min(child.spawnIndex, codeSeq.length - 1)]
+      : (spec.code === undefined ? 0 : spec.code);
     process.nextTick(() => {
       for (const c of spec.chunks ?? []) child.stdout.emit("data", c);
       for (const c of spec.errChunks ?? []) child.stderr.emit("data", c);
@@ -92,7 +109,7 @@ test("exec：拼 ssh 参数 + askpass 环境 + 收集 stdout", async () => {
   const [child] = children;
   assert.equal(child.cmd, "ssh");
   assert.ok(child.args.includes("root@203.0.113.10"), "v0.9.9 一律 root");
-  assert.equal(child.args[child.args.length - 1], "dv domain list");
+  assert.equal(child.args[child.args.length - 1], "bash -lc 'dv domain list'");
   assert.ok(child.args.includes("-o"));
   assert.ok(child.args.includes("StrictHostKeyChecking=accept-new"));
   // 有密码 → 密码认证偏好
@@ -110,11 +127,54 @@ test("exec：无密码 → 密钥登录参数（无 PreferredAuthentications）"
   assert.equal(children[0].opts.env.DSH_SSH_ASKPASS_VAR, undefined);
 });
 
-test("exec：缺 host → 会话指引；ubuntu@ 前缀剥成 root@", async () => {
+test("exec：缺 host → 会话指引；ubuntu@ 前缀保留并自动 sudo（0.9.10）", async () => {
   const { ssh, children } = runner({});
   await assert.rejects(() => ssh.exec("dv domain list", {}), /缺少服务器地址/);
   await ssh.exec("dv --version", { host: "ubuntu@1.2.3.4" });
-  assert.ok(children[0].args.includes("root@1.2.3.4"));
+  // 第 1 次 spawn = sudo 探测；第 2 次 = 主命令（NOPASSWD 包装）。
+  // Spawn #1 is the sudo probe; #2 is the wrapped business command.
+  assert.ok(children[0].args.includes("ubuntu@1.2.3.4"), "登录用户不再剥成 root");
+  assert.equal(children[0].args.at(-1), "sudo -n true");
+  assert.equal(children[1].args.at(-1), `sudo -n bash -lc 'dv --version'`);
+});
+
+test("exec：user 参数优先于缺省 root；sudo 探测按主机缓存", async () => {
+  const { ssh, children } = runner({});
+  await ssh.exec("dv --version", { host: "1.2.3.4", user: "ubuntu" });
+  await ssh.exec("dv domain list", { host: "1.2.3.4", user: "ubuntu" });
+  // 探测只做一次：1 probe + 2 主命令 = 3 次 spawn。
+  assert.equal(children.length, 3);
+  assert.equal(children[1].args.at(-1), `sudo -n bash -lc 'dv --version'`);
+  assert.equal(children[2].args.at(-1), `sudo -n bash -lc 'dv domain list'`);
+});
+
+test("exec：sudo 要密码 → sudo -S + 密码走 stdin 第一行", async () => {
+  // codes [1, 0]：探测失败（需要密码），主命令成功。
+  const { ssh, children } = runner({ codes: [1, 0] });
+  const r = await ssh.exec("dianshu download x", { host: "ubuntu@1.2.3.4", stdin: "CODE123\n" });
+  assert.equal(r.code, 0);
+  const main = children[1];
+  assert.match(main.args.at(-1), /^sudo -S -p '' bash -lc /);
+  // stdin 首行 = 存储密码，第二行 = 业务 stdin；密码绝不进 argv。
+  assert.equal(main.stdin.ended, "pw!\nCODE123\n");
+  assert.ok(!main.args.some((a) => String(a).includes("pw!")));
+});
+
+test("exec：sudo 要密码但密码未保存 → 明确引导，不跑主命令", async () => {
+  const { ssh, children } = runner({ codes: [1] }, { password: "" });
+  await assert.rejects(
+    () => ssh.exec("dv --version", { host: "ubuntu@1.2.3.4" }),
+    /需要 sudo 密码.*未保存|NOPASSWD/s,
+  );
+  assert.equal(children.length, 1, "只有探测，没有主命令");
+});
+
+test("execOk：sudo 密码错误 → 提示更新密码或 NOPASSWD", async () => {
+  const { ssh } = runner({ codes: [1, 1], errChunks: ["sudo: 1 incorrect password attempt"] });
+  await assert.rejects(
+    () => ssh.execOk("dv --version", { host: "ubuntu@1.2.3.4" }),
+    /sudo 密码不对|NOPASSWD/,
+  );
 });
 
 test("exec：黑名单命令直接拒绝", async () => {

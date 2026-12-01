@@ -208,3 +208,10 @@ test("dsbox_config：status 汇总 + set_ssh_password 按主机落库且绝不�
   assert.ok(!st.includes("NEWPW"), "状态输出绝不回显密码");
   await assert.rejects(() => byName.dsbox_config.execute({ action: "set_ssh_password", host: DV_HOST, sshPassword: " " }, {}), /不能为空/);
 });
+
+test("0.9.10：dsbox_dv 的 user 参数并入 host 串（ubuntu@IP）", async () => {
+  const { byName, stubs } = build();
+  await byName.dsbox_dv.execute({ action: "run", host: DV_HOST, user: "ubuntu", command: "dv domain list" }, {});
+  const last = stubs.ssh.opts.at(-1);
+  assert.equal(last.host, `ubuntu@${DV_HOST}`, "user 合并进 spec 串");
+});

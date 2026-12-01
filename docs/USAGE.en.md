@@ -109,8 +109,10 @@ one-time setup.
 
 - One-time setup: the server address is NOT a config item — tell the
   assistant the command-server IP in chat each time (e.g. `203.0.113.10`;
-  multiple servers supported). The login user is always **root** (the CLI
-  session belongs to root — hard rule). SSH passwords are stored per-host
+  multiple servers supported). Commands always **end as root**: direct root
+  login by default, or pass `user` (e.g. ubuntu, or `ubuntu@IP`) on servers
+  that forbid root logins — the plugin auto-elevates via sudo.
+  SSH passwords are stored per-host
   via `dsbox_config` (never echoed); `DIANSHU_SSH_PASSWORD` works as a
   fallback.
 - CLI session guard: before real work the plugin probes `dianshu whoami` /
@@ -152,7 +154,8 @@ plugin-owned (no reliance on the host's auto-generated form):
   supported), `apiDataKeep`, `downloadPollTimeoutMs`, `helperPage`
   (experimental login helper page, off by default).
 - Safe-box, 1 field: `dsboxApiUrl` (`dsboxCmdHost`/`dsboxCmdUser` retired
-  in v0.9.9 — server supplied per call in chat, login user always root)
+  in v0.9.9 — server supplied per call in chat; v0.9.10 adds an optional
+  user param with auto-sudo for servers that reject root logins)
   (`outputDir` / `requestTimeoutMs` are shared with the marketplace).
 - Knowledge base, 1 field: `libBaseUrl` (point it at the production site
   once the product ships).

@@ -99,8 +99,9 @@ cookie token（典枢后端、尤其 KMS 只认这个），其次 localStorage t
 CLI 的 Linux 机器）走 SSH，需要一次性配置。
 
 - 一次性配置：服务器地址**不进配置**——每次在会话里告诉助手命令服务器 IP
-  （如 `203.0.113.10`，支持多台按次切换）；登录用户**一律 root**（CLI 登录
-  态是 root 的，这是硬规范）。SSH 密码对话里说一声即由 `dsbox_config`
+  （如 `203.0.113.10`，支持多台按次切换）。命令最终**以 root 运行**：默认
+  root 直连；服务器只允许 ubuntu 等普通用户登录时传 `user` 参数（或 host
+  写 `ubuntu@IP`），插件自动 sudo 提权。SSH 密码对话里说一声即由 `dsbox_config`
   按主机落库（绝不回显）；也可用环境变量 `DIANSHU_SSH_PASSWORD` 兜底。
 - CLI 登录态自动校验：跑业务命令前先探 `dianshu whoami` / `dv auth
   whoami`，**过期**或**登录账户与当前典枢账户不一致**时自动发起重新登录
@@ -137,7 +138,7 @@ v0.9.7：设置页卡片只展示**登录**与**下载目录**两项（界面精
   （链上发布等待上限）、`helperPage`（登录协助页实验开关，默认关）。
 - 数据安全柜 1 项：`dsboxApiUrl`（`outputDir` / `requestTimeoutMs` 与
   市场共用同一字段）。v0.9.9 起 `dsboxCmdHost`/`dsboxCmdUser` 退役：
-  服务器按次在会话里给，登录一律 root。
+  服务器与登录用户按次在会话里给（非 root 自动 sudo，命令仍以 root 运行）。
 - 知识库 1 项：`libBaseUrl`（转正后指向正式站点即可）。
 - 全部字段即时生效（volatile），无需重启；「恢复默认」清除自定义值。
 - 写入走宿主官方配置通道（configEditor），与设置页同一条持久化链路，

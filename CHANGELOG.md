@@ -2,6 +2,29 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.9.10] - 2026-12-01
+
+### 新增 / Added（多登录用户适配，用户 m07572：「有的服务器不支持 root 直连」）
+
+- **`user` 参数（可选，缺省 root）**：`dianshu_secure_usage` 与 `dsbox_dv`
+  每次调用可带登录用户（或把 host 写成 `ubuntu@203.0.113.10`）。
+  命令**最终以 root 运行**的规范不变——非 root 登录时插件自动提权。
+- **sudo 自动探测（lib/ssh-exec.js）**：普通用户登录后先探一次
+  `sudo -n true`——免密（NOPASSWD）走 `sudo -n bash -lc '…'`；要密码走
+  `sudo -S` 且密码经 stdin 管道第一行喂入（绝不进 argv/日志；业务
+  stdin 如授权码自动接在后面）。探测结果按 `user@host` 缓存，
+  每台服务器只多一次往返。
+- **无解时明确引导**：sudo 要密码但主机密码没存 → 直接报错并给出两条
+  出路（会话里保存密码 / 配 NOPASSWD / 换 root 直连）；`sudo: incorrect
+  password` / `not in the sudoers` 等退出码 1 场景在 execOk 里标注对应
+  处置建议。
+- **两段式登录同样适配**：`login_start` 在密码型 sudo 下先把密码写进
+  常驻 stdin，`login_submit` 的授权码接在其后，链接抓取与跨主机校验不变。
+- **修复**：`parseTarget` 的 `ssh://` 前缀剥离正则漏了冒号（0.9.9 起
+  实际未生效），现已生效。
+- 测试 323 项（新增 sudo 探测/缓存/密码管道/引导语/`ssh://` 解析等
+  8 个用例）；文档与工具描述同步「root 直连或自动 sudo」口径。
+
 ## [0.9.9] - 2026-12-01
 
 ### 变更 / Changed（按用户实测反馈修订服务器侧规范）

@@ -239,3 +239,15 @@ test("parseJsonLoose：裸 JSON / 尾段 JSON / 非 JSON", () => {
   assert.deepEqual(usage.parseJsonLoose('日志行\n[1,2]'), [1, 2]);
   assert.equal(usage.parseJsonLoose("no json here"), null);
 });
+
+test("0.9.10：user 参数并入 host 串传给 ssh；已有前缀不重复拼", async () => {
+  const { ssh, byName } = specs({ "dianshu my-orders": { stdout: '{"data":[]}' } });
+  await run(byName, { action: "orders", user: "ubuntu" });
+  assert.equal(ssh.opts.at(-1).host, `ubuntu@${HOST}`, "user 合并进 spec 串");
+  await run(byName, { action: "orders", host: "ops@1.2.3.4" });
+  assert.equal(ssh.opts.at(-1).host, "ops@1.2.3.4", "显式前缀原样透传");
+  await run(byName, { action: "orders", host: "1.2.3.4", user: "admin" });
+  assert.equal(ssh.opts.at(-1).host, "admin@1.2.3.4");
+  await run(byName, { action: "orders" });
+  assert.equal(ssh.opts.at(-1).host, HOST, "缺省不带用户前缀（runner 默认 root）");
+});

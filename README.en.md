@@ -160,7 +160,9 @@ persistence channel (no reliance on the host's auto-generated form):
 
 The command-server address is NOT a config item — supply the IP in chat
 per call (multiple servers supported); the SSH login user is always
-**root** (v0.9.9 hard rule). Tokens never live in config either — they
+root by default; servers that reject root logins accept an optional `user`
+(e.g. ubuntu) with automatic sudo — commands always end as root (v0.9.10).
+Tokens never live in config either — they
 are stored in the DSH credential system (`dianshu/token`, plus SSH
 passwords per host under `dianshu/ssh/<host>`) and only ever shown
 masked (`eyJh…sUd0`).
@@ -181,7 +183,7 @@ lib/                  pure Node implementation, zero host imports, unit-testable
   format.js           output formatting (character-identical to the official client)
   tools.js            13 marketplace tool definitions
   dsbox-client.js dsbox-tools.js    DSBox API & 6 tools
-  secure-usage.js ssh-exec.js cli-session.js  SSH orchestration (root-only) + CLI session guard
+  secure-usage.js ssh-exec.js cli-session.js  SSH orchestration (root direct or auto-sudo) + CLI session guard
   analysis.js workspace.js          inspection / SQLite analysis / ledger
   token-store.js oauth.js           credential records / Casdoor PKCE
   lib-client.js lib-tools.js        KB client & tools (dormant until the component ships)
