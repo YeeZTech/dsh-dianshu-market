@@ -2,6 +2,14 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.9.5] - 2026-12-01
+
+### 诊断与修复尝试（配置区/登录卡仍不显示）
+
+- 事实核对：0.9.4 的 client 子路径已确认装进安装副本（profiles/desktop/node_modules，version 0.9.4、四条 client exports 俱在），但界面依旧无卡片 → 「宿主按 `<行模块名>/client` 取脚本」的推断被证伪或不止于此。
+- 对照本机三个正常工作的插件（archive-manager / free-search / skills-manager）：包声明结构与我们一致（`./client` + `dsh.client.platform:"web"`）；其中用 `ctx.slots` 的两个都在 `dsh.client.inject` 里显式声明了 `@deepseek-ai/dsh-client-ui-slots`，我们没有 → 本版补上（slots 缝缺失时 apply 会静默退出，正是现有症状之一）。
+- 新增加载信标：客户端包被 import / apply 被调用 / 座位注册成功三个时点各写一条 localStorage（`dianshu-client-boot|apply|seated`），宿主吞错也能远程取证——下次重启打开插件页后，直接读渲染进程本地存储即可定位断在哪一环。
+
 ## [0.9.4] - 2026-12-01
 
 ### 修复（配置区/登录卡不显示）
