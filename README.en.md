@@ -130,7 +130,10 @@ The full manual lives in [docs/USAGE.en.md](./docs/USAGE.en.md)
 
 ## Configuration (per component row, all hot-reloaded)
 
-Since v0.9.0 each row exposes only the fields it actually uses:
+Since v0.9.0 each row exposes only the fields it actually uses; since
+v0.9.2 the editor is plugin-owned — a config card on the detail page plus
+each row's expanded page, applied instantly through the host's official
+persistence channel (no reliance on the host's auto-generated form):
 
 **Dianshu Marketplace (`dianshu-data`)**
 

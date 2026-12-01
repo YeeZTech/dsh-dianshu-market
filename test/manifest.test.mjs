@@ -74,7 +74,11 @@ test("行级 locale/icon 导出齐备（设置页三行各显示各的标题）"
     const icon = join(ROOT, iconRel);
     assert.ok(existsSync(icon), `行图标缺失：${iconRel}`);
     assert.ok(statSync(icon).size <= 256 * 1024, `行图标超 256KiB：${iconRel}`);
-    assert.match(readFileSync(icon, "utf8"), /<svg/);
+    // 宿主允许 SVG/PNG/JPEG/WebP；按扩展名校验魔数即可
+    // Host accepts SVG/PNG/JPEG/WebP — validate by extension signature.
+    const buf = readFileSync(icon);
+    if (iconRel.endsWith(".svg")) assert.match(buf.toString("utf8"), /<svg/);
+    else assert.equal(buf.subarray(1, 4).toString("latin1"), "PNG", `行图标非 PNG：${iconRel}`);
   }
   // 三行标题必须互不相同——用户实错：三行显示一模一样的标题+描述。
   // Titles must differ; the identical-rows display was the user-reported bug.
@@ -86,20 +90,22 @@ test("行级 locale/icon 导出齐备（设置页三行各显示各的标题）"
 test("files[] 覆盖运行时所需全部文件（本地目录安装同理）", () => {
   // 入口、rows/、lib/、skills/、locale/、icon、patch 必须打进包或目录可枚举。
   // Everything the host loads at runtime must be listed in files[].
-  const need = ["index.js", "rows", "lib", "skills", "locale", "icon.svg", pkg.dsh.bundle.patch.replace(/^\.\//, "")];
+  const need = ["index.js", "rows", "lib", "skills", "locale", "icon.png", pkg.dsh.bundle.patch.replace(/^\.\//, "")];
   for (const n of need) {
     assert.ok(pkg.files.includes(n) || existsSync(join(ROOT, n)), `files[] 缺 ${n}`);
     assert.ok(existsSync(join(ROOT, n)), `磁盘缺 ${n}`);
   }
 });
 
-test("icon：SVG 且在 256KiB 限额内，路径以 ./ 开头且在包内", () => {
+test("icon：官方品牌标志（PNG）且在 256KiB 限额内，路径以 ./ 开头且在包内", () => {
+  // 宿主接受 SVG/PNG/JPEG/WebP；本包用官方竖版蓝底 LOGO 裁出的方形 PNG。
+  // The host accepts SVG/PNG/JPEG/WebP; this package ships a square crop of the official logo.
   assert.match(pkg.icon, /^\.\/icon\./);
   const p = join(ROOT, pkg.icon.replace(/^\.\//, ""));
   assert.ok(existsSync(p), "icon 文件必须存在");
-  const size = readFileSync(p).length;
-  assert.ok(size <= 256 * 1024, `icon 超过 256KiB：${size}`);
-  assert.match(readFileSync(p, "utf8"), /<svg/);
+  const buf = readFileSync(p);
+  assert.ok(buf.length <= 256 * 1024, `icon 超过 256KiB：${buf.length}`);
+  assert.equal(buf.subarray(1, 4).toString("latin1"), "PNG", "icon 应为 PNG");
 });
 
 test("locale zh/en：合法 JSON，含 meta.title/description，且不再声明 meta.detail", () => {

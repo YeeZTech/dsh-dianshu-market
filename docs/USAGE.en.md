@@ -127,14 +127,34 @@ one-time setup.
   (rm -rf /, mkfs, shutdown, curl|sh, …); the password only ever enters the
   subprocess environment/stdin — never argv, logs or chat.
 - `dianshu-lib` (knowledge base) is now a **reserved placeholder**: the
-  official test environment is not finalized; activation registers no tools
-  or cards. The implementation stays in the repo for a later restore.
+  official test environment is not finalized; activation registers no tools.
+  The implementation stays in the repo for a later restore.
+
+## 3.9 Where to edit settings
+
+Since v0.9.2 the config editor is plugin-owned (no reliance on the host's
+auto-generated form for subpath rows):
+
+- **Entry**: Settings → Plugins → Dianshu Data Marketplace — the bundle
+  detail page carries a Market settings card; expanding a component row
+  shows that row's own config section.
+- Market row, 6 fields: `apiUrl`, `requestTimeoutMs`, `outputDir` (`~/`
+  supported), `apiDataKeep`, `downloadPollTimeoutMs`, `helperPage`
+  (experimental login helper page, off by default).
+- Safebox row, 5 fields: `dsboxApiUrl`, `dsboxCmdHost`, `dsboxCmdUser`,
+  `outputDir` (bills root), `requestTimeoutMs`.
+- Knowledge-base row, 1 field: `libBaseUrl` (point it at the production
+  site once the product ships).
+- All fields are volatile: they apply immediately, no restart; "Reset"
+  clears an override back to the default.
+- Writes go through the host's official configEditor persistence path —
+  the same channel the Settings page uses, durable across restarts.
 
 Upgrade note: since v0.9.0 the component rows are **subpath entries**
 (`dsh-dianshu-market/market` etc.) and row info is written into the
 profile at install time — **uninstall, then reinstall** this plugin once;
 a restart alone will not refresh the rows. After reinstalling, each row
-carries its own name, icon and config fields (row ids are unchanged, so
+carries its own name, icon and config section (row ids are unchanged, so
 toggle states survive). Day-to-day code edits still apply via the
 symlinked checkout with just a DSH restart.
 

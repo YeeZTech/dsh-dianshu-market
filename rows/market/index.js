@@ -37,6 +37,12 @@ import { createKmsClient } from "../../lib/kms.js";
 import { createWorkspace } from "../../lib/workspace.js";
 import { makeBridgeRoutes } from "../../lib/web-api.js";
 import { browserLogin } from "../../lib/browser-login.js";
+// 兄弟行的 Config schema：配置桥需要三行的字段元数据（市场行统一挂载，
+// 服务全部三行）。kb/safe 模块无副作用，导入仅取其导出的 schema。
+// Sibling row schemas: the config bridge (mounted once on the market row)
+// serves all three rows; importing kb/safe modules is side-effect-free.
+import { Config as KB_CONFIG } from "../kb/index.js";
+import { Config as SAFE_CONFIG } from "../safe/index.js";
 import os from "node:os";
 import path from "node:path";
 
@@ -238,7 +244,20 @@ export function apply(ctx, config) {
   // The bridge uses deferred ctx.inject(["webServer"]): headless hosts
   // lack webServer and a hard requirement would break activation.
   ctx.inject(["webServer"], (sctx) => {
-    const routes = makeBridgeRoutes({ tokens, client, log, browserLoginImpl: loginImpl });
+    const routes = makeBridgeRoutes({
+      tokens,
+      client,
+      log,
+      browserLoginImpl: loginImpl,
+      // 配置桥：字段元数据来自各行自己的 Config schema；编辑器缝懒取。
+      // Config bridge: metadata from each row's own schema; lazy seam.
+      configRows: [
+        { rowId: "dianshu-data", schema: Config },
+        { rowId: "dianshu-lib", schema: KB_CONFIG },
+        { rowId: "dianshu-safebox", schema: SAFE_CONFIG },
+      ],
+      getConfigEditor: () => ctx.get("configEditor"),
+    });
     const disposers = [];
     for (const route of routes) {
       try {

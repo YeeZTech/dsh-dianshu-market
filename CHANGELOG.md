@@ -2,6 +2,56 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.9.3] - 2026-12-01（品牌视觉：官方 LOGO 图标 + 七大核心能力预览图）
+
+### 变更 / Changed
+- **图标换成官方品牌标志**：包图标与市场组件行图标改为从熠智科技官方 LOGO
+  （竖版蓝底）裁切出的方形 PNG（512px，约 54KiB，远低于 256KiB 限额）；
+  知识库/数据安全柜行保留各自的语义图标（书本/保险柜）。
+  The bundle and market-row icons are now square PNG crops of the official
+  YeeZTech logo; KB and safebox rows keep their semantic SVG icons.
+- **详情页预览图重做**：docs/preview.svg 不再是抽象插画，而是典枢官网
+  「七大核心能力」卡片的合成图（安全可信 / 市场化定价 / 出域可控 / 高效撮合 /
+  质量可验 / 结算保障 / 合规存证），素材取自官网 CDN，自包含 base64 PNG，
+  符合宿主预览图规范（640x300、无脚本无外链）。
+  The detail-page hero is now a composite of the seven core-capability
+  cards from the official site, self-contained and spec-compliant.
+- package.json files[]/exports 同步图标路径；manifest 测试放行 PNG 魔数。
+  Manifest wiring and tests updated to accept the PNG icons.
+
+## [0.9.2] - 2026-12-01（配置编辑区：插件自带，不再赌宿主表单）
+
+### 新增 / Added
+- **组件配置编辑区**：插件详情页与三个组件行页面现在都带自己的配置卡片，
+  直接读写每行的 Config（文本/数字/布尔三种控件，支持「恢复默认」）。
+  字段元数据取自各行 schema，当前值来自宿主 configEditor 的
+  configuration()（override > inherited > 默认），写入走官方持久化通道
+  `configEditor.edit(entry, fn)`——与普通字段编辑同一链路，即时生效。
+  A plugin-owned settings editor on the bundle page and all three row
+  seats: reads each row's live values through the host configEditor and
+  writes back via the documented edit() persistence path. No dependency
+  on the host's auto-generated form for subpath rows.
+- 服务端新增 `/api/dianshu-bridge/config` 桥（GET 语义的 action=get/set，
+  仅本机 + POST + Origin 守卫，与登录桥同一套闸）。
+- 三行行页：市场行 = 登录卡 + 配置区；安全柜行 = 配置区（与主站共用
+  token，无需二次登录）；知识库行 = 配置区（组件仍是预留状态，只有
+  libBaseUrl 一项）。
+
+### 修正 / Corrected
+- 0.9.1 条目里「宿主设置页按行 config 键渲染表单」的推断**不成立**：
+  真机验证（卸载重装后字段仍缺失）+ 宿主源码核对表明，自动表单是否
+  出现取决于 describe() 的内部条件（fiber.runtime.Config、ACTIVE 态、
+  mirror 暴露），对子路径行不可靠。patch 里的 config 默认值块本身
+  仍然保留——它是行默认值的正确来源，只是不再指望它渲染 UI。
+  The 0.9.1 hypothesis was wrong: the auto form depends on describe()
+  internals that do not fire reliably for subpath rows. The patch config
+  blocks stay (they are the correct defaults source) but the UI no longer
+  relies on them.
+
+### 测试 / Tests
+- 新增 config-api 9 例、web-api 配置桥 3 例；browser 冒烟改为展开
+  函数组件验证三行配置区挂载。296 例全绿。
+
 ## [0.9.1] - 2026-12-01（设置页字段回归修复）
 
 ### 修复 / Fixed

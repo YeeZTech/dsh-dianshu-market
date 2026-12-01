@@ -45,7 +45,26 @@ async function loadBundle(opts = {}) {
     return {
       ok: true,
       status: 200,
-      json: async () => ({ ok: true, value: { configured: true, stale: false, nickname: "张三", userNo: "DS1" } }),
+      json: async () => {
+        if (String(url).includes("/config")) {
+          return {
+            ok: true,
+            rows: [
+              { rowId: "dianshu-data", entryFound: true, fields: [
+                { key: "apiUrl", type: "string", label: "API 地址", description: "API base", default: "https://api.dianshudata.com", current: "https://api.dianshudata.com", rowActive: true },
+                { key: "apiDataKeep", type: "boolean", label: "留档", description: "", default: true, current: false, rowActive: true },
+              ] },
+              { rowId: "dianshu-lib", entryFound: true, fields: [
+                { key: "libBaseUrl", type: "string", label: "KB base", description: "", default: "https://test-lib.dianshudata.com", current: "https://test-lib.dianshudata.com", rowActive: true },
+              ] },
+              { rowId: "dianshu-safebox", entryFound: true, fields: [
+                { key: "dsboxCmdHost", type: "string", label: "Host", description: "", default: "", current: "", rowActive: true },
+              ] },
+            ],
+          };
+        }
+        return { ok: true, value: { configured: true, stale: false, nickname: "张三", userNo: "DS1" } };
+      },
     };
   };
   // 替身【不还原】：组件渲染发生在 loadBundle 之后，桩必须活到断言结束；
@@ -94,7 +113,7 @@ test("factory 导出 apply/inject（宿主客户端契约）", async () => {
 });
 
 test("apply：两个插件页座位都挂上且组件可渲染", async () => {
-  const { captured } = await loadBundle();
+  const { captured, fetchCalls } = await loadBundle();
   const api = captured.factory(stubRequire());
   const seats = [];
   const registrations = [];
@@ -112,11 +131,16 @@ test("apply：两个插件页座位都挂上且组件可渲染", async () => {
   };
   api.apply(ctx);
   assert.deepEqual(seats.sort(), ["plugins.bundle.config", "plugins.row.config"]);
-  // v0.8.0：知识库组件留口子，行卡只剩主站一张。
-  // The KB row intentionally registers no card while stubbed.
-  assert.equal(registrations.length, 2);
+  // v0.9.2：bundle 页 + 三行行页（市场=登录卡+配置区；lib/safe=配置区）。
+  // Bundle page plus all three row seats (market card + config; others config-only).
+  assert.equal(registrations.length, 4);
   const keys = registrations.map((r) => r.meta.key).sort();
-  assert.deepEqual(keys, ["dsh-dianshu-market", "dsh-dianshu-market#dianshu-data"]);
+  assert.deepEqual(keys, [
+    "dsh-dianshu-market",
+    "dsh-dianshu-market#dianshu-data",
+    "dsh-dianshu-market#dianshu-lib",
+    "dsh-dianshu-market#dianshu-safebox",
+  ]);
   const bundleSeat = registrations.find((r) => r.meta.name === "plugins.bundle.config");
   assert.equal(bundleSeat.meta.key, "dsh-dianshu-market");
   // summary/detail 两态各渲染一次，必须是 jsx 节点。
@@ -132,8 +156,13 @@ test("apply：两个插件页座位都挂上且组件可渲染", async () => {
   const types = collectTypes(detail.comp({ view: "detail" }));
   assert.ok(types.includes("input"), "卡片必须含 token 输入框（children 丢失回归）");
   assert.ok(types.includes("button"), "卡片必须含按钮");
-  // 反向断言：知识库行卡不得存在。 / Negative assert: no KB row card.
-  assert.ok(!registrations.some((r) => r.meta.key === "dsh-dianshu-market#dianshu-lib"));
+  // v0.9.2 起三行都挂配置区：collectTypes 会就地展开函数组件（同步触发
+  // 各 useEffect 的桥请求），按请求次数验证 3 个配置区都挂载了。
+  // All three rows now carry config sections; expanding the detail renders
+  // fires their load effects, so the config endpoint gets one call per row.
+  for (const { comp } of registrations) collectTypes(comp({ view: "detail" }));
+  const configCalls = fetchCalls.filter((c) => String(c.url).endsWith("/api/dianshu-bridge/config"));
+  assert.ok(configCalls.length >= 3, `配置区请求数 ${configCalls.length} 应 ≥3`);
 });
 
 /** 递归收集 jsx 节点的 type。/ Walk a stub-node tree collecting element types. */
@@ -157,13 +186,16 @@ test("bridge URL 按 document.baseURI 解析为 api/dianshu-bridge/status", asyn
   const byKey = {};
   const ctx = { slots: { inject: (_n, cb) => cb(), register: (m, comp) => { byKey[m.key] = comp({ view: "detail" }); return () => {}; } } };
   api.apply(ctx);
-  // jsx 替身只造节点不渲染：手动调用组件函数触发 effect（useEffect 替身同步执行）。
-  // The jsx stub only creates nodes; invoke the component to run its effect.
+  // jsx 替身只造节点不渲染：collectTypes 就地展开函数组件，触发各层
+  // useEffect（MarketPage 是外层壳，必须展开到卡片/配置区才发请求）。
+  // The jsx stub only creates nodes; expand function components in place so
+  // the nested card + config effects actually run.
   const node = byKey["dsh-dianshu-market"];
   assert.equal(typeof node.type, "function");
-  node.type(node.props);
+  collectTypes(node);
   assert.ok(fetchCalls.some((c) => c.url === "http://127.0.0.1:8484/api/dianshu-bridge/status"), JSON.stringify(fetchCalls));
-  assert.ok(!fetchCalls.some((c) => c.url.includes("dianshu-lib-bridge")), "留口子阶段不得请求 lib 桥");
+  assert.ok(fetchCalls.some((c) => c.url === "http://127.0.0.1:8484/api/dianshu-bridge/config"), "配置区必须走市场桥");
+  assert.ok(!fetchCalls.some((c) => c.url.includes("dianshu-lib-bridge")), "KB 配置同样走市场桥，不请求 lib 桥");
 });
 
 test("fetch 失败时组件不抛异常（错误进状态）", async () => {
@@ -172,7 +204,7 @@ test("fetch 失败时组件不抛异常（错误进状态）", async () => {
   const nodes = [];
   const ctx = { slots: { inject: (_n, cb) => cb(), register: (_m, comp) => { nodes.push(comp({ view: "summary" }), comp({ view: "detail" })); return () => {}; } } };
   api.apply(ctx);
-  for (const n of nodes) assert.doesNotThrow(() => n.type(n.props));
+  for (const n of nodes) assert.doesNotThrow(() => collectTypes(n));
 });
 
 test("apply：ctx.slots 缺失时安静退出（headless 宿主不崩）", async () => {

@@ -116,6 +116,7 @@ test("市场行：注册 12 个工具 + 4 条桥路由 + 技能供给", async (t
   assert.deepEqual(routes.map((r) => r.path).sort(), [
     "/api/dianshu-bridge/bind",
     "/api/dianshu-bridge/browser-login",
+    "/api/dianshu-bridge/config",
     "/api/dianshu-bridge/logout",
     "/api/dianshu-bridge/status",
   ]);

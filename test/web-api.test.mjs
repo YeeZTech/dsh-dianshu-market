@@ -370,3 +370,63 @@ test("lib 桥：browser-login 未接线 → unsupported", async () => {
   assert.equal(out.ok, false);
   assert.match(out.message, /not wired|未/i);
 });
+
+// ── 配置桥路由（v0.9.2 起随市场行挂载）/ config bridge route ──────
+function fakeCfgSchema() {
+  return { dict: { apiUrl: { type: "string", meta: { default: "https://api.dianshudata.com" } } } };
+}
+
+test("configRows 接线：路由表出现 /config 且 get/set 全链路可用", async () => {
+  const edits = [];
+  const editor = {
+    configuration: () => [{
+      entry: { options: { id: "dianshu-data", config: {} }, fiber: { state: "ACTIVE" } },
+      inherited: { apiUrl: "https://inherited" },
+      override: {},
+    }],
+    edit: async (entry, change) => { edits.push(change({}, {})); },
+  };
+  const routes = makeBridgeRoutes({
+    tokens: { status: async () => ({ configured: false }), read: async () => undefined, set: async () => {}, clear: async () => {}, mask: (t) => String(t ?? "") },
+    client: { getUserInfo: async () => ({}) },
+    log: () => {},
+    configRows: [{ rowId: "dianshu-data", schema: fakeCfgSchema() }],
+    getConfigEditor: () => editor,
+  });
+  assert.equal(routes.length, 5, "四桥 + 配置桥");
+  const cfg = routes.find((r) => r.path === `${BRIDGE_PREFIX}/config`);
+  assert.ok(cfg, "配置桥存在");
+  const resGet = makeRes();
+  await cfg.handler(makeReq({ body: JSON.stringify({ action: "get" }) }), resGet);
+  const got = resGet.json();
+  assert.equal(got.ok, true);
+  assert.equal(got.rows[0].fields[0].current, "https://inherited");
+  const resSet = makeRes();
+  await cfg.handler(makeReq({ body: JSON.stringify({ action: "set", rowId: "dianshu-data", key: "apiUrl", value: "https://new" }) }), resSet);
+  assert.equal(resSet.json().ok, true);
+  assert.deepEqual(edits[0], { apiUrl: "https://new" });
+});
+
+test("configRows 未接线：/config 路由不存在（老宿主/独立桥不受影响）", () => {
+  const routes = makeBridgeRoutes({
+    tokens: { status: async () => ({ configured: false }), read: async () => undefined, set: async () => {}, clear: async () => {}, mask: () => "" },
+    client: { getUserInfo: async () => ({}) },
+    log: () => {},
+  });
+  assert.equal(routes.length, 4);
+  assert.ok(!routes.some((r) => r.path.includes("config")));
+});
+
+test("config 路由同样过守卫：GET 方法 405", async () => {
+  const routes = makeBridgeRoutes({
+    tokens: { status: async () => ({ configured: false }), read: async () => undefined, set: async () => {}, clear: async () => {}, mask: () => "" },
+    client: { getUserInfo: async () => ({}) },
+    log: () => {},
+    configRows: [{ rowId: "dianshu-data", schema: fakeCfgSchema() }],
+    getConfigEditor: () => ({ configuration: () => [], edit: async () => {} }),
+  });
+  const cfg = routes.find((r) => r.path === `${BRIDGE_PREFIX}/config`);
+  const res = makeRes();
+  await cfg.handler(makeReq({ method: "GET" }), res);
+  assert.equal(res.code, 405);
+});
