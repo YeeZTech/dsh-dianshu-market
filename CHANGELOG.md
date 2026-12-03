@@ -2,6 +2,28 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.9.11] - 2026-12-03
+
+### 修复：凭据记录键格式对齐宿主校验（防止启动级联故障）
+### Fix: credential record keys now match the host's strict key validation
+
+- 背景：宿主 0.2.2-rc.5 起对凭据记录键强制 `<scope>/<id>` 两段、每段
+  `^[a-z][a-z0-9-]*$`；历史版本写入的 `dianshu/libToken`（大写）、
+  `dianshu/sshPassword`（大写）、`dianshu/ssh/<host>`（三段+点号）会让
+  credentials 服务启动即崩，连带 connection / sessionController 全部
+  起不来。
+- 现在：新增 `lib/credential-key.js` 格式守卫；知识库 token 键改为
+  `dianshu/lib-token`；SSH 按主机键改为 `dianshu/ssh-<slug>`（点号等转
+  连字符，如 `dianshu/ssh-203-0-113-10`）；旧单键更名
+  `dianshu/ssh-password`（读兼容保留）。所有键在写入前都过守卫，
+  不可能再产生非法形态。
+- 存量数据：宿主升级时已就地把旧键改名为同款合法名，密码/token 值
+  不丢；若某台机器的密码找不到，在会话里重新给一次即可。
+- Context: host rc.5 validates record keys as two `^[a-z][a-z0-9-]*$`
+  segments; legacy uppercase/three-segment keys bricked the credentials
+  service at boot. New guard module + legal key shapes; values preserved
+  via the host's in-place rename.
+
 ## [0.9.10] - 2026-12-01
 
 ### 新增 / Added（多登录用户适配，用户 m07572：「有的服务器不支持 root 直连」）

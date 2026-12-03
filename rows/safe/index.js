@@ -59,7 +59,7 @@ export const Config = z.object({
     .description("数据安全柜后端 API 域名 / DSBox backend API base URL")
     .volatile(),
   /** 命令服务器不再进配置（v0.9.9，用户 m07173）：多台服务器按次在
-   * 会话里传 host，SSH 密码按主机存凭据记录 `dianshu/ssh/<host>`。
+   * 会话里传 host，SSH 密码按主机存凭据记录 `dianshu/ssh-<slug>`。
    * Command servers are per-call now (no host/user config fields). */
   /** 产物输出目录 / artifacts output directory. */
   outputDir: z
@@ -130,7 +130,7 @@ export function apply(ctx, config) {
   // Main-site token record shared with the market row (one account).
   const tokens = createTokenStore({ getCredentials, log });
 
-  // SSH 密码簿：按主机存 `dianshu/ssh/<host>`（v0.9.9，用户 m07173：
+  // SSH 密码簿：按主机存 `dianshu/ssh-<slug>`（v0.9.9，用户 m07173：
   // 多台服务器场景；旧单键读时兼容）。绝不回显。
   // Per-host SSH password book; never echoed.
   const sshPasswords = createSshPasswordBook({ getCredentials, log });

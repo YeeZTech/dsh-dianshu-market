@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { LIB_TOKEN_ENV_NAME, LIB_TOKEN_RECORD_KEY, TOKEN_ENV_NAME, TOKEN_RECORD_KEY, createTokenStore } from "../lib/token-store.js";
+import { LIB_TOKEN_ENV_NAME, LIB_TOKEN_RECORD_KEY, SSH_TOKEN_RECORD_KEY, TOKEN_ENV_NAME, TOKEN_RECORD_KEY, createSshPasswordBook, createTokenStore } from "../lib/token-store.js";
 
 /**
  * 构造内存版 credentials 缝（record + ref 两层）。
@@ -136,10 +136,54 @@ test("双实例：主站与知识库凭据互不可见（v0.7.0 组件化）", a
   await market.set("MAIN_T");
   await lib.set("LIB_T");
   assert.equal(records.get("dianshu/token").payload.token, "MAIN_T");
-  assert.equal(records.get("dianshu/libToken").payload.token, "LIB_T");
+  assert.equal(records.get("dianshu/lib-token").payload.token, "LIB_T");
   assert.equal(await market.read(), "MAIN_T");
   assert.equal(await lib.read(), "LIB_T");
   await lib.clear();
   assert.equal(await lib.read(), "");
   assert.equal(await market.read(), "MAIN_T", "清 lib 不能碰主站");
+});
+
+// ── v0.9.11 记录键格式守卫 / record-key format guard ──────────────
+test("sshPasswordBook：按主机键全部通过宿主记录键校验", async () => {
+  const written = [];
+  const records = new Map();
+  const cred = {
+    modifyRecord: async (k, fn) => { written.push(k); const cur = records.get(k); const next = fn(cur); if (next === undefined) records.delete(k); else records.set(k, next); return next; },
+    readRecord: async (k) => records.get(k),
+    deleteRecord: async (k) => { records.delete(k); },
+    listRecords: async () => [...records.keys()],
+  };
+  const book = createSshPasswordBook({ getCredentials: () => cred });
+  await book.set("ubuntu@10.10.10.52", "PW1");
+  await book.set("box.example.com", "PW2");
+  // 键必须两段、每段 ^[a-z][a-z0-9-]*$（宿主 rc.5 硬校验）
+  for (const k of written) assert.match(k, /^[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*$/u, `非法键: ${k}`);
+  assert.ok(records.has("dianshu/ssh-10-10-10-52"), "IP 键应点号转连字符");
+  assert.ok(records.has("dianshu/ssh-box-example-com"));
+  assert.equal(await book.read("10.10.10.52"), "PW1");
+  const hosts = await book.hosts();
+  assert.deepEqual(hosts.sort(), ["10-10-10-52", "box-example-com"]);
+  assert.ok(!hosts.includes("password"), "旧单键不得混进主机清单");
+});
+
+test("sshPasswordBook：旧单键 dianshu/ssh-password 读兼容", async () => {
+  const records = new Map([["dianshu/ssh-password", { kind: "grant", payload: { password: "OLD" } }]]);
+  const cred = {
+    modifyRecord: async (k, fn) => { const cur = records.get(k); const next = fn(cur); if (next === undefined) records.delete(k); else records.set(k, next); return next; },
+    readRecord: async (k) => records.get(k),
+  };
+  const book = createSshPasswordBook({ getCredentials: () => cred });
+  assert.equal(await book.read("203.0.113.99"), "OLD", "无按主机记录时回落旧单键");
+  assert.equal(await book.hasLegacy(), true);
+});
+
+test("credential-key：hostRecordKey 与 isRecordKey 边界", async () => {
+  const m = await import("../lib/credential-key.js");
+  assert.equal(m.hostRecordKey("203.0.113.10"), "dianshu/ssh-203-0-113-10");
+  assert.equal(m.hostRecordKey("SSH://Box.Example.COM"), "dianshu/ssh-box-example-com");
+  assert.equal(m.isRecordKey("dianshu/token"), true);
+  assert.equal(m.isRecordKey("dianshu/libToken"), false, "大写段必须拒绝（历史事故键）");
+  assert.equal(m.isRecordKey("dianshu/ssh/10.10.10.52"), false, "三段+点号必须拒绝");
+  assert.throws(() => m.hostRecordKey(""), /为空/);
 });
