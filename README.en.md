@@ -99,7 +99,7 @@ safe rows are headless tool components configured via `dianshu_config`:
 The full manual lives in [docs/USAGE.en.md](./docs/USAGE.en.md)
 ([中文](./docs/USAGE.md)).
 
-## Marketplace component: 13 tools
+## Marketplace component: 15 tools
 
 | Tool | Purpose | Login |
 | --- | --- | --- |
@@ -115,6 +115,8 @@ The full manual lives in [docs/USAGE.en.md](./docs/USAGE.en.md)
 | `dianshu_data_inspect` | local file inspection (format / columns / preview) | no |
 | `dianshu_data_analyze` | read-only SQL on in-memory SQLite | no |
 | `dianshu_workspace` | downloads ledger & workspace management | no |
+| `dianshu_publish_data` | publish step 1: draft only (parameter preflight + confirmation code), no sealing/upload/on-chain | yes |
+| `dianshu_publish_confirm` | publish step 2: run the approved draft (seal → upload → dataset → on-chain) | yes |
 | `dianshu_config` | View/change component settings in chat (parity of the settings card) | No |
 
 ## Safe-box component: 7 tools
@@ -140,18 +142,20 @@ persistence channel (no reliance on the host's auto-generated form):
 
 | Field | Default | Notes |
 | --- | --- | --- |
-| `apiUrl` | `https://api.dianshudata.com` | main API base (staging-friendly) |
+| `env` | `production` | runtime environment: `production` / `test`. Switching moves the site, main API, DOS, KMS, data-API **and** safe-box hosts together; unknown values fall back to production |
+| `apiUrl` | empty (follows `env`) | main API base; leave empty to follow the environment |
 | `requestTimeoutMs` | `30000` | per-request timeout |
 | `outputDir` | `~/Downloads/dianshu-market` | downloads → `<dir>/downloads/`, API results → `<dir>/api-data/` |
 | `apiDataKeep` | `true` | archive call_api results under api-data/ |
 | `downloadPollTimeoutMs` | `600000` | on-chain publish wait budget during downloads |
 | `helperPage` | `false` | experimental loopback login (requires the site helper page) |
+| `dosUrl` | empty (follows `env`) | DOS object storage used when publishing |
 
 **Safe-box fields**
 
 | Field | Default | Notes |
 | --- | --- | --- |
-| `dsboxApiUrl` | `https://dsbox-api.dianshudata.com` | DSBox API base |
+| `dsboxApiUrl` | empty (follows `env`; unset in test) | DSBox API base; when the environment has none the tools fail loudly instead of falling back to production |
 | `outputDir` | `~/Downloads/dianshu-market` | bill PDFs → `<dir>/dsbox-bills/` |
 | `requestTimeoutMs` | `30000` | per-request timeout |
 
@@ -172,7 +176,7 @@ masked (`eyJh…sUd0`).
 ```text
 index.js              package root entry (v0.9.7: marketplace main row; kb/safe are their own rows)
 rows/                 component modules (kept from v0.9.0; no longer profile-row entries)
-  market/             marketplace: 13 tools + skills + login-card bridge
+  market/             marketplace: 15 tools + skills + login-card bridge
   safe/               safe-box: 7 tools (per-host SSH passwords)
   kb/                 knowledge base: reserved placeholder (registers nothing)
 lib/                  pure Node implementation, zero host imports, unit-testable standalone

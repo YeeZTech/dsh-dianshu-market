@@ -123,6 +123,71 @@ CLI 的 Linux 机器）走 SSH，需要一次性配置。
 - 知识库组件现为**预留占位**：官方测试环境未定版，激活不注册任何工具；
   实现保留在仓库，站点转正后恢复。
 
+## 3.7 发布数据（两段式：草案 → 确认）
+
+发布**不可撤销**（真的建数据集、真的上链、真的开始收钱），所以插件不给「一次
+调用直接发出去」的入口。任何一次发布都要走两步：
+
+1. **出草案** `dianshu_publish_data`：只做只读体检（登录态、钱包、评估算法、
+   安全域、封面、源文件统计），给人一份可读草案 + 一个 6 位确认码。
+   这一步**不加密、不上传、不建集、不上链**。
+2. **确认发布** `dianshu_publish_confirm(draftId, confirmCode)`：用户看过草案、
+   明确说「发」之后才调用，这时才真正执行下面的链路。
+
+> 模型可以自动读数据、写标题/描述/标签、挑封面，但**不能替你按下发布键**。
+> 草案 30 分钟内有效、只能用一次；源数据在出草案后被改过会被拒绝
+> （审过的必须就是发出去的那份）。
+
+确认之后执行的链路：
+
+| 步骤 | 做的事 |
+| --- | --- |
+| 1. 打包 | `source` 是目录时先打 zip（单文件直接用） |
+| 2. 加密 | 用你钱包公钥逐块加密成 `.sealed`；明文**始终不出本机** |
+| 2.5 自检 | 立刻用同一把私钥把 `.sealed` 反向解一遍，核对滚动哈希与字节数；不一致就中止（上传很贵，建集不可撤销） |
+| 3. 元信息 | 生成同名 `.meta.json`（`data_hash` / `hash_sig` / `shu_public_key`） |
+| 3.5 安全域（可选） | 安全可控交付时：查已有安全域，没有就现建一个（私钥先用 KMS 包成密文） |
+| 4. 上传 | 两件都传 DOS（COS 直传，大文件分块），拿到 `dos://` 逻辑地址 |
+| 5. 建集 | 调 `/dataset/new/save`，带上审计参数、封面、大小与 MD5 |
+| 5.5 绑定域（可选） | 安全可控交付时把数据集绑到安全域（新建的域附带密文私钥） |
+| 6. 上链 | `createStaticData` 交易（先 dry-run 估 gas），轮询到发布完成 |
+
+草案参数（`dianshu_publish_data`）：
+
+| 参数 | 必填 | 说明 |
+| --- | --- | --- |
+| `source` | 是 | 本地文件或目录的绝对路径 |
+| `name` | 是 | 数据集名称（市场里展示的标题） |
+| `price` | 是 | 售价，单位元，最低 0.1 |
+| `cover` / `covers` | 是 | 封面：本地图片路径（自动上传）或 https 地址；服务端至少一张，多张用 `covers` |
+| `description` / `tag` | 否 | 说明与标签（`descFormat` 支持 `html` / `markdown`）。标签多个用逗号或分号分隔，插件自动转成平台分号格式（如 `微博,社交媒体,情感分析` → `微博;社交媒体;情感分析`） |
+| `controllable` | 否 | 安全可控交付（`SL_SECURED`）：自动准备/复用安全域并绑定；需要配置 `domainBackendUrl` / `dsboxManagerUrl` / `kmsUrl`（可跟随 `env`；测试环境暂无前两条） |
+| `securityLevel` | 否 | 站点枚举写法：`SL_PERMISSIVE` / `SL_SECURED` / `SL_ADJUSTING`；传 `SL_SECURED` 等价于 `controllable: true` |
+| `auditType` | 否 | `0` 平台托管算法审计（默认）；`1` 自有服务器审计 |
+| `serverUrl` / `serverPublicKey` | 否 | `auditType=1` 必填：商家审计服务器地址与公钥（公钥同时作为审计 PKEY） |
+| `algorithmId` / `estimateAlgorithmIds` | 否 | 指定评估算法（默认用该文件类型下第一个真实评估算法） |
+| `pattern` | 否 | 文件类型（=文件后缀，如 `zip`/`csv`/`txt`），默认按源文件后缀自动推断；目录发布视为 `zip` |
+| `rcrFromSeller` / `datasetChargeRatio` | 否 | 分佣比例 |
+
+确认参数（`dianshu_publish_confirm`）：只有 `draftId` 与 `confirmCode` 两个。
+
+注意事项：
+
+- 发布要登录态 + 钱包已初始化（keystore 能用 KMS 口令解开）。
+- 服务端**要求至少一张封面图**，没有会直接拒（这是站点侧限制，不是插件加的）。
+- 上链要等网络确认，通常几十秒到几分钟；超时后数据集已建好，去网站上查看状态。
+- 中间产物（`.sealed` / `.meta.json` / 临时 zip）发布结束就清理，不留垃圾。
+- 安全可控交付是「域级授权」：换新域要重新发布；已有域会直接复用，
+  发布结果里会写 `安全域 DM…（新建/复用）`，便于核对。
+- 草案落在 `<outputDir>/publish-drafts/`（只存确认码哈希，不存明文），
+  确认成功后自动删除。
+
+一次完整对话：
+
+> 我：「把 ~/data/客户画像.csv 发到典枢，叫『客户画像样本 10 万条』，卖 39，封面 ./cover.png」
+> 插件：草案（名称/价格/封面/文件数/封装后大小/审计模式/评估算法）+ 确认码 `A7K2M9`
+> 我：「就这样，发」
+> 插件：`dianshu_publish_confirm(draftId=…, confirmCode=A7K2M9)` → 数据集 #1234 + 页面链接
 ## 3.9 配置项在哪改
 
 v0.9.7：设置页卡片只展示**登录**与**下载目录**两项（界面精简，其余
@@ -133,9 +198,14 @@ v0.9.7：设置页卡片只展示**登录**与**下载目录**两项（界面精
   （主行行展开页同款）；全量配置走聊天 `dianshu_config`
   （action=get 按三行分组看清单；set 省略 component 时同名键**扇出**到
   所有声明它的行——如 outputDir 会同时改市场行与安全柜行）。
-- 数据市场 6 项：`apiUrl`、`requestTimeoutMs`、`outputDir`（支持 `~/`
+- **运行环境 `env`**：`production`（默认）/ `test`。改这一个字段，
+  站点、主 API、DOS、KMS、数据 API、安全柜地址整套切换——各地址字段
+  留空即跟随环境，需要混搭时再单独填。
+- 数据市场其余字段：`apiUrl`、`requestTimeoutMs`、`outputDir`（支持 `~/`
   前缀）、`apiDataKeep`（调用结果留档开关）、`downloadPollTimeoutMs`
-  （链上发布等待上限）、`helperPage`（登录协助页实验开关，默认关）。
+  （链上发布等待上限）、`helperPage`（登录协助页实验开关，默认关）、
+  `dosUrl`（上传地址）、`domainBackendUrl` / `dsboxManagerUrl` / `kmsUrl`
+  （安全可控发布的三条后端，公开交付用不到；测试环境暂无前两条）。
 - 数据安全柜 1 项：`dsboxApiUrl`（`outputDir` / `requestTimeoutMs` 与
   市场共用同一字段）。v0.9.9 起 `dsboxCmdHost`/`dsboxCmdUser` 退役：
   服务器与登录用户按次在会话里给（非 root 自动 sudo，命令仍以 root 运行）。
@@ -180,7 +250,11 @@ token 过期或网站侧登出。重新走一遍第 1 节即可。
 日志，也不会被任何工具原样回显（`status` 只报来源与掩码）。
 
 **Q：内网/测试环境？**
-设置页把 `apiUrl` 改成对应域名即可，热生效不用重启。
+聊天里 `dianshu_config set env=test` 即可——站点、主 API、DOS、KMS、
+数据 API、安全柜默认地址一次性切到测试域，热生效不用重启。只切某一项
+时才需要单独填 `apiUrl` / `dosUrl` 等字段。测试环境目前没有安全域
+（`domainBackendUrl`）与安全柜（`dsboxApiUrl`）地址：留空时相关工具会
+明确报「未配置」，**不会**悄悄打回生产。
 
 ## 6. 已知边界
 

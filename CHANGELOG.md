@@ -2,6 +2,206 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [Unreleased]
+
+### 变更
+- 插件图标换成典枢数据流通平台的官方标识（透明底：篆书「典枢」+ DianShu 字标），
+  替代此前的自绘「数据立方 + 枢轴环」；包根 `icon.png`（512×512）与 market 行
+  `rows/market/icon.png`（108×108 原图）同步替换。旧的自绘矢量图 `icon.svg`
+  与 `rows/market/icon.svg` 一并删除（`package.json` 本来就只指向 png）。
+- 发布价格下限提到 **0.1 元**（此前只要求 > 0）：`preparePublish` / `publishData` 统一按
+  `MIN_PRICE` 校验，低于下限直接拒绝，不再交给服务端（工具描述同步说明，schema 不写
+  `minimum`——宿主的值 schema DSL 不支持该关键字，会让工具注册直接失败）。
+
+### 整理
+- 清掉未使用的导出与重复常量：`looksLikeJwt`、`LOGIN_PAGE_URL`、`RECORD_SEGMENT_RE`、`PUBLISH_API_BASE`、`DATA_API_BASE`、`KMS_BASE`；`SITE_URL`（硬编码生产站点）改由 `siteBase()` 提供，跟随 `env`。
+- 移除补丁过程留下的两处行尾残留标记（`pipeline.js`）。
+- 组件行公共件收敛到 `lib/row-common.js`：三个 `rows/*/index.js` 原本各抄一份
+  `LOG` / `DEFAULT_OUTPUT_DIR` / `expandHome` / `fieldVal` / `registerTools`，
+  现统一引用（`fieldVal` 改名 `readEffectiveField`，与 `config-api.js` 里「空串是
+  真实值」的显示语义显式区分）。
+- 工具输出渲染器收敛到 `lib/tool-output.js`（`stringOutput`），替换
+  `lib/tools.js` 与 `lib/lib-tools.js` 里两份 `textOutput`。
+- 密封文件格式常量收敛到 `lib/sealed-format.js`（`seal.js` 与 `sealed.js` 原先各
+  抄一份 `PACKAGE_TAG` / `HASH_SEED` / 头部尺寸，改一侧漏另一侧会让新旧文件互读不出来）；
+  两侧仍 re-export，既有 import 路径不变。
+- 删除未被引用的资产与导出：`icon.svg`、`rows/market/icon.svg`（旧品牌矢量图，
+  未被 `package.json` 的任何字段或 `files` 引用）；`lib/secp256k1.js` 的
+  `uncompressedPub` / `verifyDigest` / `recoverPub`（全仓库含测试均无调用）。
+- 清掉 7 处未使用的 import（`dsbox-tools` / `format` / `lib-tools` / `publish-api` /
+  `publish` / `token-store` / `tools`）。
+
+### 修复
+- 登录窗口显示英文：SSO 是 Casdoor，按 `navigator.language` 挑文案，系统区域报
+  `zh-Hans-CN` 这类带修饰的写法时匹配不到语言条目，会静默回退英文（URL 上加
+  `?language=zh` 无效——实测不改变语言）。现在 `playwright-login.js` 启动浏览器时显式
+  加 `--lang=zh-CN` 与 `--accept-lang=zh-CN,zh;q=0.9`，登录页固定中文。
+- 下载密封文件改为优先使用服务端下发的 `downloadList` 地址：`fileUrl` 只是对象名，CDN 域名随环境不同（生产 `cdn1` / 测试 `cdn-test`），此前写死 `d.dianshudata.com` 会让测试环境的已购数据一律 403。
+- 平台交付会重封装（外层密钥更换、header 的 `data_hash` 写全 0）。此前把它当成"内容损坏"记一条完整性警告，现在识别为正常交付形态，不再误报。
+- 修复：环境档位（`env`）读不到真实值，导致「设置里是 test、工具回显的页面链接却带生产域名」。
+  宿主里 `env` 是 volatile 字段，`effectiveConfig` 给的是 `{get()}` 包装，直接
+  `normalizeEnvName(config.env)` 会把对象判成非法值、静默回退 `production`；而 `apiUrl`
+  等是普通字段（裸值）显式配置，所以 API 一直正常打测试，只有站点链接暴露了这个问题。
+  现在统一走 `readEnvValue()` 解包（`siteBase()`/`sitePage()`/`ssoStateCli()`/数据 API 全部跟随）。
+- 修复：发布时标签被整串存成一个标签。平台 `tag` 是**分号分隔**（后端只在末尾补 `;`，
+  不认逗号），此前直接把用户给的 `a,b,c` 原样提交，详情页与检索里会显示成一坨
+  `a,b,c`。现在 `normalizeTags` 统一拆分中英文逗号/分号/顿号/换行、去空去重，再按分号
+  拼回（只做规范化，标签内部的空格不拆）。
+- 修复：发布数据集时的 `pattern`（数据集「数据形态」）取错，导致评估任务跑空、平台报告
+  生成失败。站点里的 `pattern` 是**文件后缀**（zip/csv/txt…），不是 `download/api/db`
+  交付形态；评估算法接口 `/algorithm/QueryAssessmentAlgorithm` 也按后缀匹配，并且要带
+  `securityLevel`。旧实现固定传 `download`，接口返回的是平台内部占位条目（id=305
+  「发布数据的算法」），评估任务挂到它上面必然失败。现在：`pattern` 按源文件后缀自动
+  推断（目录发布视为 `zip`），查询带安全等级，并过滤掉 `algorithmName` 为空的内部
+  占位条目；该类型没有真实评估算法时直接拒绝发布，不再静默发出去。
+- 修复：主审计参数（`auditParam.algorithmHash`）改用平台全局「下载型」主算法
+  （与站点 `initGlobals` 的 `DIANSHU_ALGORITHM_HASH` 一致），不再跟着文件类型变；
+  各评估算法的附属参数仍用各自算法的 hash。
+- 登录：`dianshu_login` 的 `bind` 现在接受整串 `document.cookie`（也能识别 `Bearer xxx`、
+  JSON 片段、带引号的输入），自动提取其中名为 `token` 的值；认不出结构时按原样提交，
+  不再因为本地规则把用户粘贴的凭据吃掉。获取方式收敛成一句：F12 → Console →
+  `document.cookie` → 整串复制。
+- 清理：移除未接入的实验性 CDP（DevTools 协议）登录实现——本机 Edge 158 会拒绝
+  page target 上的 Runtime 域命令（`Runtime.enable`/`evaluate` 无响应并断连），
+  而 cookie 解密又受钥匙串 ACL 限制，该方案在主流桌面环境下不可靠。
+
+### 修复：密封文件加解密按官方 meta-encryptor 逐字节重做
+### Fixed: sealed-file crypto reimplemented byte-for-byte against official meta-encryptor
+
+本轮把「加解密」整条链路拿官方源码（`meta-encryptor`）逐文件核对了一遍，
+下载解封侧和发布封装侧都按官方实现重写/校正，并做了双向对拍。
+
+- **下载解封（`lib/sealed.js`）重写**：原实现按旧假设（无尾部 header、解密后
+  「丢前 32 字节」、把 blockInfo 当数据块）解析，与真实产物不兼容。现在严格按
+  官方布局：末尾 64B header（magic `1fe2ef7f3ed18847` / version 2 /
+  blockNumber / itemNumber / dataHash）→ 往前是 blockInfo 区（每块 32B）→
+  再往前是 `[8B 长度][密文]` 记录区；每个 NT 包逐项取出后只丢 12 字节头。
+  解完按 `keccak(hashᵢ₋₁ ‖ item)` 滚动比对 `data_hash`，不一致默认报错。
+- **修正 NT 包布局**：官方 `batch2ntpackage` 是 `[长度][数据]` **交错**的，
+  不是「长度表 + 数据区」。单 item 时两者相同，多 item 会错位——已改成交错，
+  并补了多 item 包的手工构造用例。
+- **修正 `header.itemNumber` 语义**：它是外层记录（package）数，不是内层分块数；
+  解封时区分 records / pieces，校验也按 records 比。
+- **GCM 失败可读化**：篡改/密钥不对时不再抛底层 `Unsupported state or unable to
+  authenticate data`，改为「解密块失败（GCM 认证不通过：密文被篡改，或密钥不对）」。
+- **双向对拍**：官方 `DataProvider` 产出的 .sealed 插件能解（字节一致、
+  `data_hash` 相同）；插件 `sealFile` 产出的 .sealed 官方 `Unsealer` 能解；
+  官方 1000 字节小块（一个包含多个 item）也能解。
+- 下载管线遇到「头部哈希与内容不一致」时退一步重解并给出 `warnings`，
+  不再因为头部自证失败就拒绝交付可用数据（返回值新增 `sealedVerified`）。
+- 测试 386 → 398；`test/fixtures/vectors.json` 的密封向量按新格式重建。
+
+### 新增：发布前密封文件自检（upload 之前先确认能解开）
+### Added: pre-upload sealed self-check
+
+- `lib/seal.js` / `lib/sealed.js` 新增 `verifySealedFile()`：不落盘、流式把刚封好的
+  .sealed 反向解一遍，核对滚动哈希与字节数。
+- `publishData` 在封装完成后、上传之前自动自检；不一致直接中止并说明原因
+  （上传很贵、建集不可撤销）。可用 `skipSelfCheck: true` 关闭（仅供调试）。
+- 新增用例覆盖「自检通过」与「改一个字节就报错」。
+
+
+### 修复：`playwright-core` 明明装了却报「未安装依赖」
+### Fixed: false "playwright-core missing" in some host sandboxes
+
+- 加载器不再只做裸包名 `import("playwright-core")`：宿主用 `link:` 安装插件、
+  可能带 `--preserve-symlinks` 或自定义转译加载器，裸包名有时解析不到插件
+  自己的 `node_modules`。现在先试裸 import，再按「插件真实目录 → profile
+  安装目录 → 开发目录」逐个用 `createRequire().resolve()` 找入口文件再 import
+  （CJS/ESM interop 都兼容）。
+- 失败提示不再统一吞成「未安装」：会带上每个候选的真实错误码/原因，并给出
+  可执行兜底（`dianshu_login bind <token>`）。
+- 新增 1 条加载器用例（包含真实加载断言，本机无依赖时自动跳过）。
+
+### 新增：运行环境档位（production / test），整套端点一键切换
+### Added: runtime environment preset (production / test)
+
+- 新增配置字段 `env`（`production` 默认 / `test`）。切换后**站点、主 API、
+  DOS、KMS、数据 API、安全柜**的默认地址整套跟随；显式填写的地址字段
+  仍然优先，非法值按 production 处理。
+- 新增 `lib/env.js` 统一收口各环境地址；`client` / `publish-api` / `kms` /
+  `sdk` / `format` / `publish` / `oauth` / 浏览器登录 / 下载管线 / 安全柜
+  客户端全部改为运行期读取 `activeEnv()`，不再各自硬编码域名。
+- `apiUrl` / `dosUrl` / `kmsUrl` / `domainBackendUrl` / `dsboxManagerUrl` /
+  `dsboxApiUrl` 默认值改为空（留空=按 `env`）；老用户升级行为不变。
+- 测试环境暂无安全域与安全柜地址：留空时相关工具报「未配置」，明确不
+  回落到生产地址，避免误操作。
+- 测试 379 → 386（新增环境档位与回落行为用例）。
+
+### 新增：安全可控发布（安全域）+ 自有服务器审计 + COS 直传
+### Added: secure-controlled publishing (security domain), seller-side audit, COS upload
+
+发布不可撤销（建数据集、上链、开始收钱），所以插件不再提供「一次调用直接发出去」的入口。
+
+- 新增 `dianshu_publish_data` 的新语义：**只出草案**。它做只读体检（登录态、
+  钱包、评估算法、安全域、封面、源文件统计），返回人可读草案 + 6 位确认码；
+  这一步不加密、不上传、不建数据集、不上链。
+- 新增工具 `dianshu_publish_confirm(draftId, confirmCode)`：用户批准草案后才执行
+  真正链路（密封 → 上传 → 建集 → 绑定安全域 → 上链）。
+- 新增 `lib/publish-draft.js`：草案落盘 `<outputDir>/publish-drafts/`，只存确认码
+  sha256；30 分钟过期自动作废；`.running` 原子核销，同一草案只能执行一次。
+- 新增源数据快照校验：出草案时记录「相对路径 + 大小 + mtime」，确认时重算比对，
+  数据在审核期间被改动则拒绝发布（审过的必须就是发出去的那份）。
+- 新增 `estimateSealedSize()`：草案阶段按 68 字节头 + 每 64 KiB 块 8 字节报头估算
+  封装后大小，避免为出草案而整份加密大文件。
+- 草案参数补齐 `covers`（多张封面，按序下发）与 `datasetChargeRatio`。
+- 草案阶段就把明显不合规的参数拦下：交付形态只收 `download / api / db`
+  （`pattern` 写错不再等到后端报错），分佣比例 `rcrFromSeller` /
+  `datasetChargeRatio` 必须是 0~100。
+- 新增封面指纹：草案记录封面的「大小 + 修改时间」（URL 封面比字符串），
+  审核期间把封面换成另一张图也会拒绝发布——审过的图才发得出去。
+- 目录发布（`source` 是文件夹）纳入草案：草案里显示文件数与总字节，
+  确认时重新打 zip；审核期间目录内任何文件改动都会拒发。
+- 工具总数 14 → 15（市场行）。
+
+- `dianshu_publish_data` 支持 `controllable: true`（或 `securityLevel: "SL_SECURED"`
+  / `SL_ADJUSTING`）：自动查询已有安全域，没有就新建（secp256k1 密钥对，
+  私钥先经 KMS Transit 包成密文再交给域服务），数据集创建后自动绑定。
+  需要新配置项 `domainBackendUrl` / `dsboxManagerUrl` / `kmsUrl`。
+- 新增 `lib/domain.js`：域查询/建域、KMS（OpenBao Transit）登录与加密域私钥、
+  `dsbox-manager` 域绑定；KMS token 按 base+role 缓存。
+- 自有服务器审计：`auditType: 1` + `serverUrl` + `serverPublicKey`，
+  PKEY 改用商家公钥（发布体仍然原样下发商家填写的公钥）。
+- `lib/dos-upload.js` 补齐 COS 直传：`getUploadEndpoint` 返回 `cos` 时按
+  COS 私有签名（q-sign-algorithm=sha1）上传，≤5 MiB 单 PUT，超过则
+  init → 分片 → complete；`finishUploadObject` 现在上报真实
+  `contentLength` 与文件 MD5（服务端据此做完整性校验）。
+- **修复** `lib/keccak.js`：吸收循环把 padding 写进了每个完整块，导致
+  ≥136 字节输入的摘要全错（1–135 字节恰好正常）。发布用的 dataHash、
+  交易 RLP 签名、EIP-191 摘要都受影响，本次一并修正，并对 noble
+  keccak_256 全尺寸校验通过。
+- **修复** `lib/seal.js` 的 NT 包标记字节序：官方 `batch2ntpackage` 用
+  `writeUInt32LE`，插件此前写成 BE；本地自解无感，服务端/审计按官方
+  格式校验会判非法。
+- 密封文件与官方 `@yeez-tech/meta-encryptor` 逐字节对拍通过：1000B /
+  64KiB / 200000B / 17MiB 四组样本的 size、magic、version、blockNumber、
+  itemNumber、dataHash、blockBytes 全部一致，双向可解。
+- 测试：`test/publish.test.mjs` 扩到 16 项（域服务/绑定/KMS 缓存/可控端到端/
+  自有审计/COS 单发与分块/签名与官方 SDK 对拍），全套 342 项通过。
+
+### 发布链路（加密封装 / COS 上传 / 安全可控 / 审计）
+
+### 新增：发布数据（把网站发布向导搬进插件）
+### Added: publish data (the website publish wizard, in one tool call)
+
+- 新工具 `dianshu_publish_data`：`source`（文件或目录）+ `name` + `price`，
+  一次调用走完「打包 → 加密封装 → 上传 → 建集 → 上链 → 等发布」。
+- 新模块：
+  - `lib/seal.js` 逐块加密封装（64 KiB/块），产出 `.sealed` 与
+    `data_hash/hash_sig/shu_public_key` 三元组；
+  - `lib/audit-param.js` 生成审计参数与各评估算法的 `auditParam/forwardSig`；
+  - `lib/publish-api.js` 发布链路接口（建集/算法列表/状态/链上三段式/MD5）；
+  - `lib/dos-upload.js` 自实现 DOS 上传（getUploadEndpoint → TUS 2 MiB 分块
+    → finishUploadObject），不引入任何新依赖；
+  - `lib/publish.js` 管线编排，外部依赖全部可注入。
+- `lib/chain.js` 新增 `createStaticData` 的 ABI 编码、dry-run 载荷与
+  EIP-155 legacy 交易签名；合约地址改为严格 40 位十六进制校验
+  （补零会打到错误合约，链上不可撤回）。
+- 新配置项 `dosUrl`（默认 `https://dos.dianshudata.com`），发布上传用。
+- 明文不出本机：加密在本地完成，先 dry-run 再广播，中间产物结束后清理。
+- 测试：新增 `test/publish.test.mjs`（ABI/签名/objectId/端到端替身），
+  全套 334 项通过。
+
 ## [0.9.11] - 2026-12-03
 
 ### 修复：凭据记录键格式对齐宿主校验（防止启动级联故障）

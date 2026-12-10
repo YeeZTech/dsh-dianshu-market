@@ -76,7 +76,7 @@
 
 完整说明书见 [docs/USAGE.md](./docs/USAGE.md)（[English](./docs/USAGE.en.md)）。
 
-## 数据市场组件：13 工具
+## 数据市场组件：15 工具
 
 | 工具 | 作用 | 需要登录 |
 | --- | --- | --- |
@@ -92,6 +92,8 @@
 | `dianshu_data_inspect` | 本地数据探查（格式/列/预览） | 否 |
 | `dianshu_data_analyze` | 内存 SQLite 跑只读 SQL | 否 |
 | `dianshu_workspace` | 下载台账与工作区管理 | 否 |
+| `dianshu_publish_data` | 发布第一步：只出草案（参数体检 + 确认码），不加密不上传不上链 | 是 |
+| `dianshu_publish_confirm` | 发布第二步：用户批准后凭确认码真正封装 → 上传 → 建集 → 上链 | 是 |
 | `dianshu_config` | 聊天里查看/修改三个组件的配置项（等价设置页卡片） | 否 |
 
 ## 数据安全柜组件：7 工具
@@ -116,18 +118,23 @@ v0.9.7：设置页卡片只展示**登录 + 下载目录**；全量配置字段�
 
 | 字段 | 默认 | 说明 |
 | --- | --- | --- |
-| `apiUrl` | `https://api.dianshudata.com` | 主 API 域名（测试环境可改） |
+| `env` | `production` | 运行环境：`production` / `test`。切换后站点、主 API、DOS、KMS、数据 API（以及安全柜地址）**整套跟着换**；填错按生产处理 |
+| `apiUrl` | 空（按 `env`） | 主 API 域名；留空跟随环境，需要混搭时再显式填 |
 | `requestTimeoutMs` | `30000` | 单请求超时毫秒 |
 | `outputDir` | `~/Downloads/dianshu-market` | 下载落 `<此目录>/downloads/`，API 结果落 `<此目录>/api-data/` |
 | `apiDataKeep` | `true` | 数据 API 结果留档 api-data/ |
 | `downloadPollTimeoutMs` | `600000` | 下载等待链上发布上限 |
 | `helperPage` | `false` | 站点协助页回环登录（实验，待网页端上线） |
+| `dosUrl` | 空（按 `env`） | 发布数据时 DOS 对象存储地址 |
+| `domainBackendUrl` | 空（按 `env`；测试环境暂无） | 安全域服务（安全可控发布） |
+| `dsboxManagerUrl` | 空（按 `env`；测试环境暂无） | 域绑定服务（dsbox-manager） |
+| `kmsUrl` | 空（按 `env`） | KMS/OpenBao（托管安全域私钥） |
 
 **数据安全柜字段**
 
 | 字段 | 默认 | 说明 |
 | --- | --- | --- |
-| `dsboxApiUrl` | `https://dsbox-api.dianshudata.com` | 安全柜 API 域名 |
+| `dsboxApiUrl` | 空（按 `env`；测试环境暂无） | 安全柜 API 域名；留空且环境无地址时工具明确报「未配置」，不会回落到生产 |
 | `outputDir` | `~/Downloads/dianshu-market` | 账单 PDF 落 `<此目录>/dsbox-bills/` |
 | `requestTimeoutMs` | `30000` | 单请求超时毫秒 |
 

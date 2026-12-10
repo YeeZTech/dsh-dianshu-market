@@ -139,6 +139,67 @@ one-time setup.
   official test environment is not finalized; activation registers no tools.
   The implementation stays in the repo for a later restore.
 
+## 3.7 Publishing data (two-step: draft → confirm)
+
+Publishing is **irreversible** (it creates a real dataset, sends a real on-chain
+transaction, and starts charging money), so there is no single-call "just publish"
+path. Every publish takes two steps:
+
+1. **Draft** `dianshu_publish_data`: read-only preflight (sign-in, wallet, evaluation
+   algorithms, security domain, covers, source stats) and returns a human-readable
+   draft plus a 6-character confirmation code. This step performs **no sealing, no
+   upload, no dataset creation, no on-chain transaction**.
+2. **Confirm** `dianshu_publish_confirm(draftId, confirmCode)`: runs the pipeline
+   below, and only after the user has seen the draft and explicitly approved it.
+
+> The model may read your data, write the title/description/tags and pick a cover,
+> but it cannot press the publish button for you. Drafts expire in 30 minutes, can
+> be redeemed only once, and are rejected if the source data changed after the
+> draft was generated.
+
+Pipeline executed on confirm:
+
+| Step | What happens |
+| --- | --- |
+| 1. Pack | zip the directory if `source` is a folder (single files are used as-is) |
+| 2. Seal | chunk-encrypt with your wallet public key into `.sealed`; plaintext never leaves the machine |
+| 2.5 Self-check | immediately unseal the fresh `.sealed` with the same key and verify the rolling hash + byte count; abort on mismatch (uploads are expensive and dataset creation is irreversible) |
+| 3. Meta | write `.meta.json` (`data_hash` / `hash_sig` / `shu_public_key`) |
+| 3.5 Domain (optional) | secure-controlled: reuse the existing security domain or create one (private key wrapped by KMS) |
+| 4. Upload | both files to DOS (COS direct upload, multipart for large files) |
+| 5. Dataset | `POST /dataset/new/save` with audit params, covers, sizes and MD5 |
+| 5.5 Bind (optional) | bind the dataset to the security domain (new domains carry the wrapped key) |
+| 6. On-chain | `createStaticData` transaction (dry-run first), poll until published |
+
+Draft parameters (`dianshu_publish_data`):
+
+| Parameter | Required | Notes |
+| --- | --- | --- |
+| `source` | yes | absolute path of a local file or directory |
+| `name` | yes | dataset title shown on the marketplace |
+| `price` | yes | price in CNY, minimum 0.1 |
+| `cover` / `covers` | yes | cover image: local path (uploaded automatically) or https URL; at least one is required, use `covers` for several |
+| `description` / `tag` | no | description and tags (`descFormat`: `html` or `markdown`). Separate multiple tags with commas or semicolons; the plugin converts them to the platform format (`微博,社交媒体` → `微博;社交媒体`) |
+| `controllable` | no | secure-controlled delivery (`SL_SECURED`); needs `domainBackendUrl` / `dsboxManagerUrl` / `kmsUrl` |
+| `securityLevel` | no | site enum: `SL_PERMISSIVE` / `SL_SECURED` / `SL_ADJUSTING` |
+| `auditType` | no | `0` platform audit (default), `1` seller-side audit server |
+| `serverUrl` / `serverPublicKey` | no | required when `auditType=1` |
+| `algorithmId` / `estimateAlgorithmIds` | no | pick evaluation algorithms (default: first real one for the file type) |
+| `pattern` | no | file type (= suffix such as `zip`/`csv`/`txt`), inferred from the source by default; directories count as `zip` |
+| `rcrFromSeller` / `datasetChargeRatio` | no | commission ratios |
+
+Confirm parameters (`dianshu_publish_confirm`): only `draftId` and `confirmCode`.
+
+Notes:
+
+- Publishing needs a valid session and an initialized wallet (keystore decryptable
+  with the KMS password).
+- The server requires at least one cover image.
+- On-chain confirmation can take from tens of seconds to a few minutes; if it times
+  out the dataset is already created, check its status on the website.
+- Intermediate files (`.sealed` / `.meta.json` / temporary zip) are cleaned up.
+- Drafts live under `<outputDir>/publish-drafts/` (only the code hash is stored,
+  never the plaintext code) and are deleted after a successful confirm.
 ## 3.9 Where to edit settings
 
 Since v0.9.7 the settings card shows ONLY the sign-in block and the download
@@ -150,9 +211,16 @@ plugin-owned (no reliance on the host's auto-generated form):
   detail page carries the settings card (same section on the row page);
   or in chat via `dianshu_config` (action=get lists everything, set
   changes one key; component defaults to the single row).
-- Marketplace, 6 fields: `apiUrl`, `requestTimeoutMs`, `outputDir` (`~/`
-  supported), `apiDataKeep`, `downloadPollTimeoutMs`, `helperPage`
-  (experimental login helper page, off by default).
+- **Runtime environment `env`**: `production` (default) / `test`. This one
+  field moves the site, main API, DOS, KMS, data-API and safe-box hosts
+  together — leave the individual URL fields empty to follow it, or fill one
+  to mix endpoints.
+- Marketplace, remaining fields: `apiUrl`, `requestTimeoutMs`, `outputDir`
+  (`~/` supported), `apiDataKeep`, `downloadPollTimeoutMs`, `helperPage`
+  (experimental login helper page, off by default), `dosUrl` (upload base),
+  plus `domainBackendUrl` / `dsboxManagerUrl` / `kmsUrl` for secure-controlled
+  publishing (not needed for public delivery; the test environment has no
+  domain hosts yet).
 - Safe-box, 1 field: `dsboxApiUrl` (`dsboxCmdHost`/`dsboxCmdUser` retired
   in v0.9.9 — server supplied per call in chat; v0.9.10 adds an optional
   user param with auto-sudo for servers that reject root logins)
@@ -203,7 +271,11 @@ It lives in the DSH credential store — never in plugin config, never in
 chat logs, never echoed by any tool (status reports source + mask only).
 
 **Staging environment?**
-Set `apiUrl` in plugin settings; applies without restart.
+Run `dianshu_config set env=test` in chat — the site, main API, DOS, KMS,
+data-API and safe-box defaults all move to the test hosts at once, no restart.
+The test environment currently has no security-domain (`domainBackendUrl`) or
+safe-box (`dsboxApiUrl`) host: with those unset the related tools fail loudly
+and never fall back to production.
 
 ## 6. Known limits
 
