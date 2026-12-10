@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+（下一个版本的改动写在这里。）
+
+## [0.10.0] - 2026-12-10
+
 ### 变更
 - 新增 `dianshu_dataset_listing`：上架 / 下架自己发布的数据集。下架走
   `/system/dataset/delist`、立即生效；上架按站点做法「先取详情再带 id 保存」，提交后
