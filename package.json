@@ -44,6 +44,14 @@
     "dataset"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YeeZTech/dsh-dianshu-market.git"
+  },
+  "homepage": "https://github.com/YeeZTech/dsh-dianshu-market#readme",
+  "bugs": {
+    "url": "https://github.com/YeeZTech/dsh-dianshu-market/issues"
+  },
   "dependencies": {
     "playwright-core": "^1.49.0"
   },
