@@ -223,7 +223,7 @@ test("市场行：技能供给注册失败只降级，不影响工具", async (t
   assert.ok(logs.some((l) => /skills seam unavailable/.test(l)));
 });
 
-test("市场行：技能 provider 返回 5 个 SKILL.md 候选", async (t) => {
+test("市场行：技能 provider 返回 6 个 SKILL.md 候选", async (t) => {
   if (!hasStubs) return t.skip("宿主桩不存在，跳过 / host stubs missing");
   const { apply } = await freshModule("rows/market/index.js");
   const { ctx, registrations } = fakeCtx();
@@ -234,10 +234,17 @@ test("市场行：技能 provider 返回 5 个 SKILL.md 候选", async (t) => {
   assert.equal(typeof provider.list, "function");
   assert.equal(typeof provider.get, "function");
   const candidates = await provider.list({ cwd: ROOT, signal: new AbortController().signal });
-  assert.equal(candidates.length, 5);
+  assert.equal(candidates.length, 6);
   assert.deepEqual(
     candidates.map((c) => c.name).sort(),
-    ["dianshu-login", "dianshu-market", "dianshu-safe", "dianshu-search", "dianshu-usage"],
+    [
+      "dianshu-dataset-article",
+      "dianshu-login",
+      "dianshu-market",
+      "dianshu-safe",
+      "dianshu-search",
+      "dianshu-usage",
+    ],
   );
   const got = await provider.get(candidates[0], { signal: new AbortController().signal });
   assert.ok(got.content && !got.content.startsWith("---"), "get 返回正文且不含 frontmatter");

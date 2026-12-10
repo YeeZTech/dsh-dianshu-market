@@ -4,10 +4,10 @@ This covers daily use after installation. See the root README to install.
 
 ## 1. First sign-in
 
-> Since 0.5.0 sign-in is **fully automated**: no F12, no copy-paste.
+> Sign-in is **fully automated**: no F12, no copy-paste.
 > Manual binding stays as a fallback (offline, no Chrome/Edge installed).
 
-### Option 0: the "Sign in with browser" button on the plugin page (recommended, since 0.5.0)
+### Option 0: the "Sign in with browser" button on the plugin page (recommended)
 
 Settings → Plugins → **Dianshu Data Marketplace** — the embedded card's
 primary button is **"Sign in with browser (recommended)"**:
@@ -21,7 +21,7 @@ primary button is **"Sign in with browser (recommended)"**:
    shows your nickname. **Nothing is copied, the token never passes
    through chat.**
 
-Since 0.6.0 the capture trusts the **site session first**: the site
+The capture trusts the **site session first**: the site
 cookie token (what Dianshu's backend — KMS in particular — accepts),
 then localStorage; the official SSO auth-code flow (OAuth2 + PKCE, same
 as the official CLI) is only exchanged as a fallback when no site
@@ -100,9 +100,9 @@ same data as the website's detail page.
     (up to ~10 minutes);
   - decryption streams on your machine — the output file is plaintext.
 
-## 3.5 Data safe-box component (v0.8.0) + secure controlled usage
+## 3.5 Data safe-box component + secure controlled usage
 
-The safe-box is its own component row (three rows since v0.9.7, individually
+The safe-box is its own component row (three rows, individually
 toggleable in Settings). It uses **the same Dianshu
 account**: once signed in to the main site the dsbox API works directly; the
 command server (running `dv` / `dianshu` CLIs) goes over SSH and needs a
@@ -203,7 +203,7 @@ Notes:
   never the plaintext code) and are deleted after a successful confirm.
 ## 3.9 Where to edit settings
 
-Since v0.9.7 the settings card shows ONLY the sign-in block and the download
+The settings card shows ONLY the sign-in block and the download
 folder (the rest stay off the card by design); the full field list is grouped
 by component row and editable in chat via `dianshu_config`. The editor is
 plugin-owned (no reliance on the host's auto-generated form):
@@ -222,9 +222,9 @@ plugin-owned (no reliance on the host's auto-generated form):
   plus `domainBackendUrl` / `dsboxManagerUrl` / `kmsUrl` for secure-controlled
   publishing (not needed for public delivery; the test environment has no
   domain hosts yet).
-- Safe-box, 1 field: `dsboxApiUrl` (`dsboxCmdHost`/`dsboxCmdUser` retired
-  in v0.9.9 — server supplied per call in chat; v0.9.10 adds an optional
-  user param with auto-sudo for servers that reject root logins)
+- Safe-box, 1 field: `dsboxApiUrl` (`dsboxCmdHost`/`dsboxCmdUser` are retired
+  — server supplied per call in chat; an optional user param with auto-sudo
+  is accepted for servers that reject root logins)
   (`outputDir` / `requestTimeoutMs` are shared with the marketplace).
 - Knowledge base, 1 field: `libBaseUrl` (point it at the production site
   once the product ships).
@@ -235,7 +235,7 @@ plugin-owned (no reliance on the host's auto-generated form):
 
 Upgrade note: row info is written into the profile at install time —
 **uninstall, then reinstall** this plugin once; a restart alone will not
-refresh the rows (v0.9.7 reinstates three rows: `dianshu`, `dianshu-lib`,
+refresh the rows (three rows: `dianshu`, `dianshu-lib`,
 `dianshu-safebox`). Day-to-day code edits still apply via the
 symlinked checkout with just a DSH restart.
 
@@ -259,7 +259,7 @@ The token expired or the web session ended. Redo section 1.
 
 **Every tool errors "not signed in"?**
 No token in any of the three tiers. Bind one, or check that
-`DIANSHU_TOKEN` reaches the DSH host process. (Since 0.6.0 auth
+`DIANSHU_TOKEN` reaches the DSH host process. (Auth
 failures throw with uniform Chinese prefixes instead of soft replies.)
 
 **Can I call data APIs or download datasets?**

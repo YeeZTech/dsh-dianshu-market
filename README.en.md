@@ -21,7 +21,7 @@ wire-compatible with the production protocol.
 ## Three components, one install
 
 After installation Settings → Plugins shows **three component rows, each
-with its own toggle** (v0.9.7). UI cards live on the bare-name main row
+with its own toggle**. UI cards live on the bare-name main row
 only — the host's client loader accepts bare package names; the kb and
 safe rows are headless tool components configured via `dianshu_config`:
 
@@ -134,8 +134,8 @@ The full manual lives in [docs/USAGE.en.md](./docs/USAGE.en.md)
 
 ## Configuration (per component row, all hot-reloaded)
 
-Since v0.9.0 each row exposes only the fields it actually uses; since
-v0.9.2 the editor is plugin-owned — a config card on the detail page plus
+Each row exposes only the fields it actually uses; the editor is
+plugin-owned — a config card on the detail page plus
 each row's expanded page, applied instantly through the host's official
 persistence channel (no reliance on the host's auto-generated form):
 
@@ -166,7 +166,7 @@ persistence channel (no reliance on the host's auto-generated form):
 The command-server address is NOT a config item — supply the IP in chat
 per call (multiple servers supported); the SSH login user is always
 root by default; servers that reject root logins accept an optional `user`
-(e.g. ubuntu) with automatic sudo — commands always end as root (v0.9.10).
+(e.g. ubuntu) with automatic sudo — commands always end as root.
 Tokens never live in config either — they
 are stored in the DSH credential system (`dianshu/token`, plus SSH
 passwords per host under `dianshu/ssh/<host>`) and only ever shown
@@ -175,8 +175,8 @@ masked (`eyJh…sUd0`).
 ## Project layout
 
 ```text
-index.js              package root entry (v0.9.7: marketplace main row; kb/safe are their own rows)
-rows/                 component modules (kept from v0.9.0; no longer profile-row entries)
+index.js              package root entry (marketplace main row; kb/safe are their own rows)
+rows/                 component modules (no longer profile-row entries)
   market/             marketplace: 15 tools + skills + login-card bridge
   safe/               safe-box: 7 tools (per-host SSH passwords)
   kb/                 knowledge base: reserved placeholder (registers nothing)
@@ -193,7 +193,7 @@ lib/                  pure Node implementation, zero host imports, unit-testable
   token-store.js oauth.js           credential records / Casdoor PKCE
   lib-client.js lib-tools.js        KB client & tools (dormant until the component ships)
   browser.js web-api.js skills.js   login-card bundle / local bridge / skill provider
-skills/               bundled skills (market/login/search/safe/usage)
+skills/               bundled skills (market/login/search/safe/usage/article)
 locale/  rows/*/locale/  copy (package-level + per-row)
 docs/  test/  scripts/  manuals & hero art / 289 unit tests / host stubs
 cordis.patch.yml      three rows (dianshu=d market UI, dianshu-lib, dianshu-safebox)

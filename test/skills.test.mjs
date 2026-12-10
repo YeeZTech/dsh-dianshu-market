@@ -49,11 +49,18 @@ test("parseFrontmatter：无头/无 name 返回 undefined", () => {
   assert.equal(parseFrontmatter("---\ndescription: only\n---\nx"), undefined);
 });
 
-test("包内技能全部可发现（主 + login + search 嵌套 + safe + usage）", async () => {
+test("包内技能全部可发现（主 + login + search 嵌套 + safe + usage + article）", async () => {
   const p = new PackageSkillProvider();
   const list = await p.list();
   const names = list.map((c) => c.name).sort();
-  assert.deepEqual(names, ["dianshu-login", "dianshu-market", "dianshu-safe", "dianshu-search", "dianshu-usage"]);
+  assert.deepEqual(names, [
+    "dianshu-dataset-article",
+    "dianshu-login",
+    "dianshu-market",
+    "dianshu-safe",
+    "dianshu-search",
+    "dianshu-usage",
+  ]);
   for (const c of list) {
     assert.equal(c.provider, p.name);
     assert.equal(c.source, "plugin");

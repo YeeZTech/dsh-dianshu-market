@@ -9,7 +9,7 @@ description: |
 version: "0.3.0"
 homepage: "https://dianshudata.com"
 metadata:
-  related_skills: [dianshu-login, dianshu-search]
+  related_skills: [dianshu-login, dianshu-search, dianshu-dataset-article]
 ---
 
 # 典枢数据市场使用指南（DSH 插件版）
@@ -75,6 +75,10 @@ metadata:
 - 翻页时保持 pageSize ≤ 20，避免一次灌爆上下文。
 
 ## 5. 发布数据要点
+
+需要写数据集描述文章（SEO 标题、字段表、分布统计、优势、样例、应用场景）时，
+先按 `dianshu-dataset-article` 技能生成 `.md` 文章，再把正文交给发布草案的
+`description`（descFormat="markdown"），标题作 `name`。
 
 发布是**两段式，不可跳过、不可关闭**：
 

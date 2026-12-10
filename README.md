@@ -16,7 +16,7 @@
 
 ## 三个组件，一次安装
 
-安装后在「设置 → 插件」里是**三条组件行、各自开关**（v0.9.7）。界面
+安装后在「设置 → 插件」里是**三条组件行、各自开关**。界面
 卡片只挂主行——宿主客户端加载器仅认裸包名行；kb/safe 两行是无界面
 的工具组件，配置走聊天 `dianshu_config`：
 
@@ -57,7 +57,7 @@
      playwright-core，仅用于登录时拉起本机浏览器，不下载浏览器二进制），
      再走本地目录安装。
    - ⚠️ 升级请**先卸载再重装**：行信息只在安装时写入 profile，
-     仅重启不会刷新（v0.9.7 起为三行 `dianshu` / `dianshu-lib` / `dianshu-safebox`）。
+     仅重启不会刷新（为三行 `dianshu` / `dianshu-lib` / `dianshu-safebox`）。
 2. **登录**（全自动，无需复制任何东西）：
    - **插件页卡片**：设置 → 插件 → 典枢数据市场行，点「浏览器登录（推荐）」，
      在自动打开的窗口里正常登录（扫码/密码），凭证自动取回并绑定；
@@ -111,7 +111,7 @@
 
 ## 配置（一份清单，全部热更新）
 
-v0.9.7：设置页卡片只展示**登录 + 下载目录**；全量配置字段按三行分组，
+设置页卡片只展示**登录 + 下载目录**；全量配置字段按三行分组，
 聊天工具 `dianshu_config` 查看/修改（set 省略 component 时同名键扇出）。
 配置编辑区由插件自带，即时生效、走宿主官方持久化通道：
 
@@ -143,14 +143,14 @@ v0.9.7：设置页卡片只展示**登录 + 下载目录**；全量配置字段�
 
 命令服务器地址不进配置：每次会话里给 IP（支持多台）；默认 root 直连，
 不支持 root 登录的服务器传 user（如 ubuntu）自动 sudo，命令始终以 root 运行
-（v0.9.9 硬规范）。token 与 SSH 密码存于 DSH 凭据体系（主站
+（硬规范）。token 与 SSH 密码存于 DSH 凭据体系（主站
 `dianshu/token`、SSH 密码按主机 `dianshu/ssh/<host>`），日志与对话不回显明文。
 
 ## 项目结构
 
 ```text
-index.js              包根入口（v0.9.7：主行=市场；kb/safe 各自成行）
-rows/                 组件模块（v0.9.0 拆分保留；不再是 profile 行入口）
+index.js              包根入口（主行=市场；kb/safe 各自成行）
+rows/                 组件模块（拆分保留；不再是 profile 行入口）
   market/             数据市场：装配 13 工具 + 技能 + 登录/配置桥
   safe/               数据安全柜：装配 7 工具（dv/CLI 的 SSH 配置）
   kb/                 知识库：预留占位（不注册能力）
@@ -167,7 +167,7 @@ lib/                  纯 Node 实现，零宿主依赖，可独立单测
   token-store.js oauth.js           凭据库读写 / Casdoor PKCE
   lib-client.js lib-tools.js        知识库客户端与工具（待转正启用）
   browser.js web-api.js skills.js   登录卡片（浏览器包）/ 本地桥 / 技能供给
-skills/               随包发布的技能（market/login/search/safe/usage）
+skills/               随包发布的技能（market/login/search/safe/usage/article）
 locale/  rows/*/locale/  中英文案（包级 + 行级）
 docs/  test/  scripts/  使用手册与 hero 图 / 289 项单测 / 测试桩
 cordis.patch.yml      单组件行（id=dianshu，name=裸包名——宿主只认这个）
