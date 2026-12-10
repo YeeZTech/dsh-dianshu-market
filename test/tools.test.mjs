@@ -24,6 +24,8 @@ const TOOL_NAMES = [
   "dianshu_data_analyze",
   "dianshu_workspace",
   "dianshu_config",
+  "dianshu_publish_data",
+  "dianshu_publish_confirm",
 ];
 
 /**
@@ -71,7 +73,7 @@ function harness(replies = {}, token = "T", extra = {}) {
   return { specs, byName, tokens, client };
 }
 
-test("规格齐全：12 个工具、名字唯一、字段完备", () => {
+test("规格齐全：14 个工具、名字唯一、字段完备", () => {
   const { specs } = harness();
   assert.deepEqual(specs.map((s) => s.name), TOOL_NAMES);
   for (const s of specs) {
@@ -129,7 +131,7 @@ test("dianshu_login bind：缺 token 抛错给引导；成功回昵称；验证�
   const a = harness({}, "");
   await assert.rejects(
     () => a.byName.dianshu_login.execute({ action: "bind" }, {}),
-    /设置 token 失败: 缺少 token 参数.*action="browser"/s,
+    /设置 token 失败: 缺少可用 token.*document\.cookie/s,
   );
 
   // 成功路径 / happy path

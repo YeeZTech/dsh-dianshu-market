@@ -9,11 +9,13 @@
  * Key contract: site entry is the primary navigation; capture order is
  * cookie → localStorage → (last-resort, after timeout) auth-code exchange.
  */
+import { siteBase } from "../lib/env.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import {
   playwrightLogin,
-  SITE_URL,
   PAGE_TEXT_FN,
   PAGE_TOKEN_FN,
   PAGE_LIB_TOKEN_FN,
@@ -112,7 +114,7 @@ test("playwrightLogin：站点首页优先导航，localStorage token 捕获即�
   });
   assert.equal(token, "tok-abc", "应 trim 后返回");
   const gotos = fake.events.filter((e) => e[0] === "goto").map((e) => e[1]);
-  assert.deepEqual(gotos, [SITE_URL], "常态只开站点窗口，authorize 不预开");
+  assert.deepEqual(gotos, [siteBase()], "常态只开站点窗口，authorize 不预开");
   assert.ok(fake.events.some((e) => e[0] === "close"), "必须关窗");
   assert.equal(fake.events.find((e) => e[0] === "launch")[1], "chrome", "默认先试 chrome");
 });
@@ -271,7 +273,7 @@ test("playwrightLogin：站点 goto 失败不致命，捕获链路照跑", async
   const fake = fakeChromium({
     rounds: [{ token: "tok" }],
     onGoto: (url) => {
-      if (url === SITE_URL) throw new Error("net blip");
+      if (url === siteBase()) throw new Error("net blip");
     },
   });
   const logs = [];
@@ -285,7 +287,7 @@ test("playwrightLogin：站点 goto 失败不致命，捕获链路照跑", async
   assert.equal(token, "tok");
   assert.ok(logs.some((m) => m.includes("goto warning")), "goto 失败要留日志");
   const gotos = fake.events.filter((e) => e[0] === "goto").map((e) => e[1]);
-  assert.deepEqual(gotos, [SITE_URL], "goto 失败也不预开 authorize 页签");
+  assert.deepEqual(gotos, [siteBase()], "goto 失败也不预开 authorize 页签");
 });
 
 test("playwrightLogin：站点凭证迟迟不出现 → 到点补开 authorize 页签兜底", async () => {
@@ -302,7 +304,7 @@ test("playwrightLogin：站点凭证迟迟不出现 → 到点补开 authorize �
   });
   assert.equal(token, "lazy-token");
   const gotos = fake.events.filter((e) => e[0] === "goto").map((e) => e[1]);
-  assert.deepEqual(gotos, [SITE_URL, AUTH_URL], "到点才补开第二页签");
+  assert.deepEqual(gotos, [siteBase(), AUTH_URL], "到点才补开第二页签");
   assert.ok(logs.some((m) => m.includes("opened authorize tab")), "补开要留日志");
 });
 
@@ -334,7 +336,7 @@ test("playwrightLogin：authorize 构造失败也不崩，站点链路独走", a
   assert.equal(token, "solo-tok");
   assert.ok(logs.some((m) => m.includes("authorize url build failed")));
   const gotos = fake.events.filter((e) => e[0] === "goto").map((e) => e[1]);
-  assert.deepEqual(gotos, [SITE_URL], "没有 authorize 就只开站点页");
+  assert.deepEqual(gotos, [siteBase()], "没有 authorize 就只开站点页");
 });
 
 test("playwrightLogin：token 绝不进日志", async () => {
@@ -384,4 +386,35 @@ test("playwrightLogin(lib)：authorizeImpl 为 null 时超时也不兑换授权�
     /超时/,
   );
   assert.equal(oauthCalls, 0, "lib 站点没有授权码可兜底");
+});
+
+test("playwright 加载器：裸包名解析失败时按绝对候选目录兜底（CJS/ESM interop 都认得）", async (t) => {
+  const { pickChromium, playwrightRoots, loadPlaywrightCoreForTest } = await import("../lib/playwright-login.js");
+
+  // 三种 interop 形态都要能取到 chromium
+  assert.equal(pickChromium({ chromium: { a: 1 } }).a, 1);
+  assert.equal(pickChromium({ default: { chromium: { a: 2 } } }).a, 2);
+  assert.equal(pickChromium({ default: { b: 3 } }).b, 3);
+  assert.equal(pickChromium({}), null);
+  assert.equal(pickChromium(null), null);
+
+  // 候选根里必须包含插件自己（否则兜底无从谈起）
+  const roots = playwrightRoots();
+  assert.ok(roots.length >= 1, "至少要有一个候选根");
+  assert.ok(roots.some((r) => r.endsWith("dsh-dianshu-market")), "候选根应包含插件目录");
+
+  // 真实加载：本机没装 playwright-core 时跳过，装了就必须拿到 chromium
+  const installed = roots.some((r) => {
+    try {
+      return fs.existsSync(path.join(r, "node_modules", "playwright-core", "package.json"));
+    } catch {
+      return false;
+    }
+  });
+  if (!installed) {
+    t.skip("本机未安装 playwright-core，跳过真实加载");
+    return;
+  }
+  const chromium = await loadPlaywrightCoreForTest();
+  assert.equal(typeof chromium.launch, "function", "chromium.launch 必须可用");
 });

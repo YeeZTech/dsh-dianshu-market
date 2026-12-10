@@ -26,18 +26,25 @@ test("decryptKeystore：错误口令抛错、非 v3 抛错", () => {
   assert.throws(() => decryptKeystore({ version: 1 }, "x"), /version 3/);
 });
 
-test("unsealBuffer：密封文件 3 块全解出", () => {
+test("unsealBuffer：密封文件 3 条记录全解出且哈希校验通过", () => {
   const r = unsealBuffer(Buffer.from(V.sealed.sealedHex, "hex"), V.sealed.sealedKeyPriv);
   assert.equal(r.blocks, 3);
-  assert.equal(r.payload.length, 57); // 各块去头后 0+20+5（plaintext 32/52/37）
-  assert.equal(r.trailing.length, 0);
+  assert.equal(r.pieces, 3);
+  assert.equal(r.verified, true);
+  assert.equal(r.payload.length, 57); // 19 + 19 + 19
 });
 
-test("unsealBuffer：尾部残缺块跳过、空数据报错", () => {
-  const r = unsealBuffer(Buffer.from(V.sealed.sealedHex, "hex").subarray(0, 421 - 3), V.sealed.sealedKeyPriv);
-  assert.equal(r.blocks, 2); // 最后一块不完整被忽略
-  assert.ok(r.trailing.length >= 0);
-  assert.throws(() => unsealBuffer(Buffer.from("0400000000000000abcd", "hex"), V.sealed.sealedKeyPriv), /没有可解密的块/);
+test("unsealBuffer：截断与空数据都明确报错", () => {
+  // 截掉尾部 → 末尾 header 不完整/魔数读不到
+  assert.throws(
+    () => unsealBuffer(Buffer.from(V.sealed.sealedHex, "hex").subarray(0, 500), V.sealed.sealedKeyPriv),
+    /不是密封文件|文件太小|截断/,
+  );
+  // 只有 10 字节
+  assert.throws(
+    () => unsealBuffer(Buffer.from("0400000000000000abcd", "hex"), V.sealed.sealedKeyPriv),
+    /文件太小/,
+  );
 });
 
 test("sanitizeFileName：非法字符下划线化", () => {

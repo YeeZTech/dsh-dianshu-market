@@ -28,7 +28,8 @@ import { createRequire } from "node:module";
 // Single source for the version string; resolve two levels up from rows/market/.
 const pkg = createRequire(import.meta.url)("../../package.json");
 
-import { DEFAULT_API_BASE, DEFAULT_TIMEOUT_MS, createClient } from "../../lib/client.js";
+import { DEFAULT_TIMEOUT_MS, createClient } from "../../lib/client.js";
+import { ENV_NAMES, activeEnv, activeEnvName, normalizeEnvName, readEnvValue, resolveEndpoint, setActiveEnv, setEnvProvider } from "../../lib/env.js";
 import { buildToolSpecs } from "../../lib/tools.js";
 import { createTokenStore } from "../../lib/token-store.js";
 import { PackageSkillProvider } from "../../lib/skills.js";
@@ -45,38 +46,35 @@ import { browserLogin } from "../../lib/browser-login.js";
 // these modules is side-effect-free (their apply runs in their own rows).
 import { Config as KB_CONFIG } from "../kb/index.js";
 import { Config as SAFE_CONFIG } from "../safe/index.js";
-import os from "node:os";
-import path from "node:path";
+import { DEFAULT_OUTPUT_DIR, LOG, expandHome, readEffectiveField, registerTools } from "../../lib/row-common.js";
 
-/** 日志器命名（宿主按此归组日志）/ logger scope name. */
-const LOG = "dianshu";
 
 /**
- * 默认下载输出目录 / default download output dir.
- * v0.7.0 起默认目录更名为 dianshu-market（与插件名对齐；旧名目录里
- * 已下载的文件不受影响——workspace 台账扫描仍会兜底找旧路径）。
- * Renamed to match the plugin; the downloads ledger still scans the old dir.
+ * 各服务默认地址统一由 lib/env.js 的 ENV_PRESETS 提供（production/test），
+ * 这里不再保留本地常量副本，避免「切环境漏改一处」的老问题。
+ * Endpoint defaults live in lib/env.js now — no local copies to forget.
  */
-const DEFAULT_OUTPUT_DIR = path.join(os.homedir(), "Downloads", "dianshu-market");
-
-/** 展开开头的 ~ / expand a leading ~ to the home directory. */
-function expandHome(p) {
-  if (typeof p !== "string" || !p) return p;
-  if (p === "~") return os.homedir();
-  if (p.startsWith("~/") || p.startsWith("~\\")) return path.join(os.homedir(), p.slice(2));
-  return p;
-}
 
 /**
  * 市场组件自身字段（先建局部，最后与 kb/safe 字段合并成 union）。
  * Market's own fields — merged with kb/safe into the union below.
  */
 const MARKET_CONFIG = z.object({
-  /** 主 API 域名（内网/测试环境可改）/ API base, editable for staging. */
+  /**
+   * 运行环境：production（默认）| test。
+   * 决定站点/主 API/DOS/KMS/数据 API 的默认地址；显式填写的地址优先。
+   * Runtime environment; explicit URL fields still win over the preset.
+   */
+  env: z
+    .string()
+    .default("production")
+    .description(`运行环境：${ENV_NAMES.join(" / ")}（切换后站点、API、DOS、KMS、数据 API 全部跟着换；填错按 production 处理）/ runtime environment (${ENV_NAMES.join(" / ")}); invalid values fall back to production`)
+    .volatile(),
+  /** 主 API 域名（留空=按 env 预设）/ API base; empty means the env preset. */
   apiUrl: z
     .string()
-    .default(DEFAULT_API_BASE)
-    .description("典枢 API 域名 / Dianshu API base URL")
+    .default("")
+    .description("典枢 API 域名（留空=按运行环境自动选择）/ Dianshu API base URL (empty = follow runtime environment)")
     .volatile(),
   /** 单请求超时毫秒 / per-request timeout in milliseconds. */
   requestTimeoutMs: z
@@ -102,6 +100,30 @@ const MARKET_CONFIG = z.object({
     .boolean()
     .default(true)
     .description("数据 API 调用结果自动保存到输出目录的 api-data/ / save call_api results under <outputDir>/api-data/")
+    .volatile(),
+  /** DOS 对象存储地址（发布数据上传 .sealed/.meta.json 用）/ DOS upload base. */
+  dosUrl: z
+    .string()
+    .default("")
+    .description("DOS 对象存储地址（发布数据上传用，留空=按运行环境）/ DOS object storage base used when publishing (empty = follow runtime environment)")
+    .volatile(),
+  /** 安全域服务地址（安全可控发布用）/ domain-backend base. */
+  domainBackendUrl: z
+    .string()
+    .default("")
+    .description("安全域服务地址（安全可控发布用，留空=按运行环境；测试环境未配置该地址）/ domain backend base for secure-controllable publishing (empty = follow runtime environment)")
+    .volatile(),
+  /** 域绑定地址（dsbox-manager）/ dsbox-manager base used to bind dataset to domain. */
+  dsboxManagerUrl: z
+    .string()
+    .default("")
+    .description("域绑定服务地址（dsbox-manager，安全可控发布用，留空=按运行环境）/ dsbox-manager base for domain binding (empty = follow runtime environment)")
+    .volatile(),
+  /** KMS/OpenBao 地址（托管安全域私钥）/ KMS base that wraps the domain private key. */
+  kmsUrl: z
+    .string()
+    .default("")
+    .description("KMS/OpenBao 地址（托管安全域私钥，安全可控发布用，留空=按运行环境）/ KMS base for the domain key (empty = follow runtime environment)")
     .volatile(),
   /** 链上发布等待上限 / on-chain publish wait budget. */
   downloadPollTimeoutMs: z
@@ -134,48 +156,6 @@ export const Config = MARKET_CONFIG;
 export const inject = ["tools", "credentials", "skills"];
 
 /**
- * 读取 volatile 字段：兼容「字段对象（.get()）」与「裸值」两种宿主形态。
- * Read a field either as a volatile field-object or a plain value.
- * @template T
- * @param {{get?:() => T}|T|undefined} f 配置字段 / config field
- * @param {T} def 缺省值 / fallback
- * @returns {T}
- */
-function fieldVal(f, def) {
-  if (f !== null && typeof f === "object" && typeof f.get === "function") {
-    const v = f.get();
-    return v === undefined || v === "" ? def : v;
-  }
-  return f === undefined || f === null || f === "" ? def : f;
-}
-
-/**
- * 逐个注册工具；撞上「already registered」（旧 profile 行没重装、
- * 多行仍指向同一入口）时跳过并告警，而不是让整个组件行激活失败——
- * 激活失败会污染 profile 重载流程，连无关插件的更新都会被拖住。
- * Register tools one by one; an "already registered" collision (stale
- * profile rows not refreshed by reinstall) is skipped with a warning
- * instead of failing activation, which would pollute the reload flow.
- * @param {any} ctx
- * @param {Array<object>} specs tool 定义（未经 defineTool 的规格）
- * @param {(msg: string) => void} log
- */
-function registerTools(ctx, specs, log) {
-  for (const spec of specs) {
-    try {
-      ctx.tools.register(defineTool(spec));
-    } catch (err) {
-      const msg = String(err?.message ?? err);
-      if (msg.includes("already registered")) {
-        log(`tool ${spec.name} already registered by another row — skipped (reinstall the plugin to refresh component rows)`);
-        continue;
-      }
-      throw err;
-    }
-  }
-}
-
-/**
  * 市场组件激活：token 存储 → API 客户端 → 12 工具 + 技能 + 登录卡片桥。
  * Market activation: token store → client → 12 tools, skills, login bridge.
  * @param {import("@deepseek-ai/cordis").Context} ctx 宿主上下文 / host context
@@ -197,11 +177,26 @@ export function apply(ctx, config) {
 
   const tokens = createTokenStore({ getCredentials, log });
 
-  // 客户端读配置走 fieldVal：volatile 改动即时生效，无需重启。
+  // 客户端读配置走 readEffectiveField：volatile 改动即时生效，无需重启。
+  // 环境档位：每次激活/热更新都重新落一次，站点、API、DOS、KMS、数据 API
+  // 的默认地址随之切换；用户显式填的 URL 仍然优先（readEffectiveField 把 "" 当缺失）。
+  // Pin the runtime environment on each activation; explicit URLs still win.
+  // 注意 config.env 在宿主里是 volatile 的 `{get()}` 包装，必须用 readEnvValue
+  // 解包；直接 normalizeEnvName(config?.env) 会把对象判成非法值、静默回退
+  // production（2026-12-09 实测：设置里 test、页面链接却是生产域名）。
+  setActiveEnv(readEnvValue(config?.env));
+  // volation：`env` 是 volatile 字段，宿主改完不会重新 apply 本函数，
+  // 只靠上面这一次 setActiveEnv 会出现「设置已是 test、请求还打生产」。
+  // 注入 provider 让每次读环境都跟随配置最新值。
+  setEnvProvider(() => readEnvValue(config?.env));
+  // 诊断用：日志里能对照「配置里的 env」与「实际生效的环境」。
+  // 这行不敏感，留着便于排查环境错配。
+  log(`env config=${JSON.stringify(readEffectiveField(config?.env, null))} active=${activeEnvName()}`);
+
   // All client getters read live config so volatile edits take effect.
   const client = createClient({
-    getApiBase: () => fieldVal(config?.apiUrl, DEFAULT_API_BASE),
-    getTimeoutMs: () => Number(fieldVal(config?.requestTimeoutMs, DEFAULT_TIMEOUT_MS)),
+    getApiBase: () => resolveEndpoint("api", readEffectiveField(config?.apiUrl, "")),
+    getTimeoutMs: () => Number(readEffectiveField(config?.requestTimeoutMs, DEFAULT_TIMEOUT_MS)),
     getToken: () => tokens.read(),
     log,
   });
@@ -209,27 +204,31 @@ export function apply(ctx, config) {
   // 下载配套：链客户端 / KMS / 工作区台账。
   // Chain & KMS clients share the token & API base; workspace tracks downloads.
   const chain = createChainClient({
-    getBaseURL: () => fieldVal(config?.apiUrl, DEFAULT_API_BASE),
+    getBaseURL: () => resolveEndpoint("api", readEffectiveField(config?.apiUrl, "")),
     getToken: () => tokens.read(),
     log,
   });
-  const kms = createKmsClient({ log });
+  const kms = createKmsClient({
+    log,
+    // kmsUrl 显式值时优先，留空跟随运行环境（与 apiUrl/dosUrl 同一套口径）
+    getKmsBase: () => resolveEndpoint("kms", readEffectiveField(config?.kmsUrl, "")),
+  });
   // 用户在设置里可填 ~/ 前缀路径；宿主原样透传字符串，这里自行展开。
   // The host passes config strings verbatim, so expand a leading ~/ here.
-  const getOutputDir = () => expandHome(fieldVal(config?.outputDir, DEFAULT_OUTPUT_DIR));
+  const getOutputDir = () => expandHome(readEffectiveField(config?.outputDir, DEFAULT_OUTPUT_DIR));
   const workspace = createWorkspace({ getOutputDir });
 
   // 登录实现包一层：helperPage 是 volatile 配置，调用时读最新值。
   // One wrapper; helperPage is read live per call.
   const loginImpl = (o = {}) =>
-    browserLogin({ ...o, helperPage: Boolean(fieldVal(config?.helperPage, false)) });
+    browserLogin({ ...o, helperPage: Boolean(readEffectiveField(config?.helperPage, false)) });
 
   // 两个 volatile 开关现读现用：apiDataKeep 控制 call_api 落盘，
   // downloadPollTimeoutMs 控制链上等待上限。
   // Live-read toggles: api-data persistence & on-chain wait budget.
-  const getApiDataKeep = () => fieldVal(config?.apiDataKeep, true) !== false;
+  const getApiDataKeep = () => readEffectiveField(config?.apiDataKeep, true) !== false;
   const getDownloadPollTimeoutMs = () =>
-    Number(fieldVal(config?.downloadPollTimeoutMs, 600000)) || 600000;
+    Number(readEffectiveField(config?.downloadPollTimeoutMs, 600000)) || 600000;
 
   // 配置桥三件套：行字段元数据 + 编辑器懒取 + 纯逻辑分发器。
   // 同一份 handler 同时喂给设置页卡片（HTTP 桥）与聊天工具 dianshu_config。
@@ -249,12 +248,19 @@ export function apply(ctx, config) {
 
   const specs = buildToolSpecs({
     client, tokens, log, chain, kms, workspace, getOutputDir,
+    // 发布链路要主站地址与 DOS 地址；两者都是 volatile，现读现用。
+    // Publish needs both bases; both are volatile and read per call.
+    getApiBase: () => readEffectiveField(config?.apiUrl, activeEnv().api),
+    getDosBase: () => resolveEndpoint("dos", readEffectiveField(config?.dosUrl, "")),
+    getDomainBackendUrl: () => resolveEndpoint("domainBackend", readEffectiveField(config?.domainBackendUrl, "")),
+    getDsboxManagerUrl: () => resolveEndpoint("dsboxManager", readEffectiveField(config?.dsboxManagerUrl, "")),
+    getKmsUrl: () => resolveEndpoint("kms", readEffectiveField(config?.kmsUrl, "")),
     browserLoginImpl: loginImpl,
     getApiDataKeep,
     getDownloadPollTimeoutMs,
     handleConfig,
   });
-  registerTools(ctx, specs, log);
+  registerTools(ctx, specs, log, defineTool);
 
   // 注册内置技能（skills 缝缺失的老宿主：跳过并留痕，不影响工具）。
   // Older hosts without the skills seam degrade to tools-only.

@@ -18,33 +18,18 @@
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import z from "@deepseek-ai/schemastery";
 import { createRequire } from "node:module";
-import os from "node:os";
-import path from "node:path";
 
 const pkg = createRequire(import.meta.url)("../../package.json");
 
 import { createClient, DEFAULT_TIMEOUT_MS } from "../../lib/client.js";
 import { createTokenStore, createSshPasswordBook } from "../../lib/token-store.js";
 import { createLog, resolveLogger } from "../../lib/log.js";
-import { createDsboxClient, DEFAULT_DSBOX_BASE_URL } from "../../lib/dsbox-client.js";
+import { createDsboxClient } from "../../lib/dsbox-client.js";
 import { buildDsboxToolSpecs } from "../../lib/dsbox-tools.js";
 import { createSshRunner } from "../../lib/ssh-exec.js";
 import { buildSecureUsageSpecs } from "../../lib/secure-usage.js";
-
-/** 日志器命名（与 market 行同 scope，宿主日志按插件归组）/ logger scope. */
-const LOG = "dianshu";
-
-/** 默认输出目录（账单 PDF 等产物落此目录的 dsbox-bills/ 子目录）。
- *  Default output dir; billing PDFs land in its dsbox-bills/ subdir. */
-const DEFAULT_OUTPUT_DIR = path.join(os.homedir(), "Downloads", "dianshu-market");
-
-/** 展开开头的 ~ / expand a leading ~ to the home directory. */
-function expandHome(p) {
-  if (typeof p !== "string" || !p) return p;
-  if (p === "~") return os.homedir();
-  if (p.startsWith("~/") || p.startsWith("~\\")) return path.join(os.homedir(), p.slice(2));
-  return p;
-}
+import { resolveEndpoint } from "../../lib/env.js";
+import { DEFAULT_OUTPUT_DIR, LOG, expandHome, readEffectiveField, registerTools } from "../../lib/row-common.js";
 
 /**
  * 安全柜组件配置 schema / safe-box config schema (this row only).
@@ -55,8 +40,8 @@ export const Config = z.object({
   /** 安全柜 API 域名 / DSBox (domain-backend) API base. */
   dsboxApiUrl: z
     .string()
-    .default(DEFAULT_DSBOX_BASE_URL)
-    .description("数据安全柜后端 API 域名 / DSBox backend API base URL")
+    .default("")
+    .description("数据安全柜后端 API 域名（留空=按运行环境 env；测试环境暂无该地址，留空时工具会明确报未配置）/ DSBox backend API base (empty = follow runtime env; the test env has no safe-box host yet and tools then fail loudly)")
     .volatile(),
   /** 命令服务器不再进配置（v0.9.9，用户 m07173）：多台服务器按次在
    * 会话里传 host，SSH 密码按主机存凭据记录 `dianshu/ssh-<slug>`。
@@ -79,37 +64,6 @@ export const Config = z.object({
 /** 本行所需宿主缝 / host seams (no skills/bridge on this row). */
 export const inject = ["tools", "credentials"];
 
-/** volatile 字段两态读取 / read field-object or plain value. */
-function fieldVal(f, def) {
-  if (f !== null && typeof f === "object" && typeof f.get === "function") {
-    const v = f.get();
-    return v === undefined || v === "" ? def : v;
-  }
-  return f === undefined || f === null || f === "" ? def : f;
-}
-
-/**
- * 逐个注册（撞「already registered」跳过告警，不崩激活——同 market 行
- * 注释；旧 profile 行未重装时的兜底）。
- * Register with collision-skip fallback (same rationale as the market row).
- * @param {any} ctx
- * @param {Array<object>} specs
- * @param {(msg: string) => void} log
- */
-function registerTools(ctx, specs, log) {
-  for (const spec of specs) {
-    try {
-      ctx.tools.register(defineTool(spec));
-    } catch (err) {
-      const msg = String(err?.message ?? err);
-      if (msg.includes("already registered")) {
-        log(`tool ${spec.name} already registered by another row — skipped (reinstall the plugin to refresh component rows)`);
-        continue;
-      }
-      throw err;
-    }
-  }
-}
 
 /**
  * 安全柜组件激活。
@@ -140,9 +94,9 @@ export function apply(ctx, config) {
   });
 
   const dsbox = createDsboxClient({
-    getBaseURL: () => fieldVal(config?.dsboxApiUrl, DEFAULT_DSBOX_BASE_URL),
+    getBaseURL: () => resolveEndpoint("dsbox", readEffectiveField(config?.dsboxApiUrl, "")),
     getToken: () => tokens.read(),
-    getTimeoutMs: () => Number(fieldVal(config?.requestTimeoutMs, DEFAULT_TIMEOUT_MS)),
+    getTimeoutMs: () => Number(readEffectiveField(config?.requestTimeoutMs, DEFAULT_TIMEOUT_MS)),
     log,
   });
 
@@ -151,7 +105,7 @@ export function apply(ctx, config) {
   const marketClient = createClient({
     getApiBase: () => "https://api.dianshudata.com",
     getToken: () => tokens.read(),
-    getTimeoutMs: () => Number(fieldVal(config?.requestTimeoutMs, DEFAULT_TIMEOUT_MS)),
+    getTimeoutMs: () => Number(readEffectiveField(config?.requestTimeoutMs, DEFAULT_TIMEOUT_MS)),
     log,
   });
   const getAccount = async () => {
@@ -163,7 +117,7 @@ export function apply(ctx, config) {
     ssh,
     sshPasswords,
     getAccount,
-    getOutputDir: () => expandHome(fieldVal(config?.outputDir, DEFAULT_OUTPUT_DIR)),
+    getOutputDir: () => expandHome(readEffectiveField(config?.outputDir, DEFAULT_OUTPUT_DIR)),
     log,
   });
   specs.push(...buildSecureUsageSpecs({
@@ -171,7 +125,7 @@ export function apply(ctx, config) {
     getAccount,
     log,
   }));
-  registerTools(ctx, specs, log);
+  registerTools(ctx, specs, log, defineTool);
 
   log(`ready — ${specs.length} tools: ${specs.map((s) => s.name).join(", ")}`);
 }

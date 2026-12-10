@@ -206,7 +206,15 @@ test("组件配置字段各归各行（v0.9.0：market/kb/safe 独立 Config）"
   }
   // 判别字段彻底退役 / the discriminator is fully retired.
   assert.ok(!market.includes("component:"), "market 不该再有 component 字段");
-  assert.ok(market.includes('path.join(os.homedir(), "Downloads", "dianshu-market")'), "输出目录默认 dianshu-market");
+  // 默认目录常量已收进 lib/row-common.js（三个组件行共用一份）；
+  // market 行只需引用它，具体路径在 row-common 里断言。
+  // The default dir lives in lib/row-common.js now (shared by all rows).
+  assert.ok(market.includes("DEFAULT_OUTPUT_DIR"), "market 行应引用 row-common 的默认输出目录");
+  const rowCommon = readFileSync(join(ROOT, "lib/row-common.js"), "utf8");
+  assert.ok(
+    rowCommon.includes('path.join(os.homedir(), "Downloads", "dianshu-market")'),
+    "row-common 里默认输出目录应为 dianshu-market",
+  );
 });
 
 test("cordis.patch.yml：每行 config 块恰覆盖该行模块的 Config 字段", () => {

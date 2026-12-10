@@ -21,12 +21,17 @@
       name: 'dsh-dianshu-market'
       config:
         # 典枢数据市场 / marketplace（登录卡 + 下载目录配置都在这行）
-        apiUrl: https://api.dianshudata.com    # 主 API 域名（内网/测试环境改这里，热生效；界面不展示，聊天里 dianshu_config 可改）
+        env: production                        # 运行环境：production / test。切换后站点、API、DOS、KMS、数据 API 默认地址整套切换（界面不展示，聊天里 dianshu_config 可改）
+        apiUrl: ""                             # 主 API 域名（留空=按 env 自动选择；需要混搭时再显式填）
         requestTimeoutMs: 30000                # 单请求超时毫秒 / per-request timeout
         outputDir: ~/Downloads/dianshu-market  # 下载落 <此目录>/downloads/，API 结果落 <此目录>/api-data/（配置卡唯一展示的路径项）
         apiDataKeep: true                      # call_api 结果留档 api-data/（false 关闭落盘）
         downloadPollTimeoutMs: 600000          # 下载等待链上发布上限毫秒（默认 10 分钟）
         helperPage: false                      # 站点协助页回环登录（实验，待网页端上线再开）
+        dosUrl: ""                             # 发布数据时 DOS 对象存储地址（留空=按 env；上传 .sealed/.meta.json）
+        domainBackendUrl: ""                   # 安全域服务（安全可控发布，留空=按 env；测试环境暂无该地址）
+        dsboxManagerUrl: ""                    # 域绑定服务（dsbox-manager，留空=按 env）
+        kmsUrl: ""                             # KMS/OpenBao（托管安全域私钥，留空=按 env）
     - id: dianshu-lib
       name: 'dsh-dianshu-market/kb'
       config:
@@ -36,7 +41,7 @@
       name: 'dsh-dianshu-market/safe'
       config:
         # 典枢数据安全柜 / safe box（无界面卡，配置全部走 dianshu_config）
-        dsboxApiUrl: https://dsbox-api.dianshudata.com  # 安全柜 API 域名
+        dsboxApiUrl: ""                                # 安全柜 API 域名（留空=按运行环境 env；测试环境暂无该地址）
         # v0.9.9：命令服务器不进配置——会话里按次传 host，登录一律 root，
         # SSH 密码按主机存凭据记录（dsbox_config set_ssh_password）。
         # Servers are per-call (host arg); root-only; passwords per host.

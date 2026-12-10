@@ -59,16 +59,15 @@ function makeDeps(t, opts = {}) {
     login: async (jwt) => { kms.lastJwt = jwt; return "CT"; },
     getAuthPassword: async () => V.keystore.password,
   };
+  const fetchedUrls = [];
   const fetchImpl = async (url) => {
-    if (String(url).startsWith("https://d.dianshudata.com/")) {
-      if (opts.badStatus) return { ok: false, status: 403 };
-      const ab = SEALED_BYTES.buffer.slice(SEALED_BYTES.byteOffset, SEALED_BYTES.byteOffset + SEALED_BYTES.length);
-      return { ok: true, status: 200, arrayBuffer: async () => ab };
-    }
-    throw new Error(`unexpected fetch ${url}`);
+    fetchedUrls.push(String(url));
+    if (opts.badStatus) return { ok: false, status: 403 };
+    const ab = SEALED_BYTES.buffer.slice(SEALED_BYTES.byteOffset, SEALED_BYTES.byteOffset + SEALED_BYTES.length);
+    return { ok: true, status: 200, arrayBuffer: async () => ab };
   };
   const kmsRef = kms;
-  return { client, kms: kmsRef, deps: { client, chain, kms, fetchImpl, outputDir: outDir, sleep: async () => {}, now: Date.now, log: () => {} }, chain, outDir, task };
+  return { client, kms: kmsRef, fetchedUrls, deps: { client, chain, kms, fetchImpl, outputDir: outDir, sleep: async () => {}, now: Date.now, log: () => {} }, chain, outDir, task };
 }
 
 test("downloadTask：任务自带 privateKey 直通路径", async (t) => {
@@ -141,6 +140,38 @@ test("downloadTask：无条件查封装私钥 + 链上status=1不发交易 + JWT
   const d3 = makeDeps(t);
   d3.client.getToken = async () => "not-a-jwt";
   await assert.rejects(downloadTask(d3.deps, "TC1"), /凭据非标准 JWT/);
+});
+
+// 服务端下发的 downloadList 才是真实下载地址：fileUrl 只是对象名，
+// CDN 域名随环境不同（生产 cdn1 / 测试 cdn-test），写死会把测试环境拼成生产域名。
+test("downloadTask：优先使用 downloadList 下发的下载地址", async (t) => {
+  const { deps, fetchedUrls } = makeDeps(t, {
+    task: { downloadList: { "0": [{ url: "https://cdn1.example.test/9.csv.sealed" }] } },
+  });
+  await downloadTask(deps, "TC1");
+  assert.equal(fetchedUrls[0], "https://cdn1.example.test/9.csv.sealed");
+});
+
+// 平台重封装交付时头部 data_hash 写全 0（没有自证哈希），此时不校验、不报警告。
+test("sealed：头部哈希全 0（平台重封装）不按损坏处理", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-zero-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const src = path.join(dir, "a.csv");
+  fs.writeFileSync(src, "a,b\n1,2\n");
+  const sealed = path.join(dir, "a.sealed");
+  const { sealFile } = await import("../lib/seal.js");
+  const { unsealToFile } = await import("../lib/sealed.js");
+  const priv = V.keystore.privHex;
+  const pub = String(publicKeyFromPrivate(priv)).replace(/^04/, "");
+  await sealFile({ inPath: src, outPath: sealed, publicKey: pub, privateKey: priv });
+  // 把 header 的 data_hash 段（末尾 64B 的 [32,64)）清零，模拟平台交付形态
+  const buf = fs.readFileSync(sealed);
+  buf.fill(0, buf.length - 32, buf.length);
+  fs.writeFileSync(sealed, buf);
+  const out = path.join(dir, "out.csv");
+  const got = await unsealToFile(sealed, out, priv);
+  assert.equal(got.verified, true);
+  assert.equal(fs.readFileSync(out, "utf8"), "a,b\n1,2\n");
 });
 
 test("downloadTask：keystore 解密失败即终止", async (t) => {
