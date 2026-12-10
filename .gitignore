@@ -44,3 +44,7 @@ coverage/
 
 # ── 会话恢复草稿（本机调试用，非项目内容）/ session recovery scratch
 .recover/
+
+# ── 其他 / other ────────────────────────────────────────────────────
+tmp/
+temp/
