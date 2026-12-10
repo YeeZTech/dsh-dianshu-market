@@ -44,7 +44,8 @@ metadata:
 | 最近消费/交易记录 | `dianshu_transactions`（pageNo/pageSize 可选） |
 | 找某类数据集 | `dianshu_search`（scope="market", keyword="..."） |
 | 随便逛逛/有什么推荐 | `dianshu_search`（scope="recommend"，无需登录） |
-| 我发布的数据集 | `dianshu_search`（scope="mine"） |
+| 我发布的数据集 | `dianshu_search`（scope="mine"，结果带上下架状态，可加 status=1/2/3/4 筛） |
+| 上架 / 下架 | `dianshu_dataset_listing`（datasetId + action=offline/online） |
 | 看某个数据集 | `dianshu_dataset`（datasetId 取自搜索结果） |
 | 我买过什么 | `dianshu_orders`（默认全部；downloadableOnly=true 只看可下载） |
 | 我买了哪些数据 API / 某 API 怎么调 | `dianshu_apis`（无 apiId 列表；带 apiId 出参数详情） |
@@ -66,6 +67,10 @@ metadata:
   把草案完整讲给用户听，等用户明确说「发」，再 `dianshu_publish_confirm`
   （draftId + 草案里的 6 位确认码）。**永远不要自己替用户确认。**
   要登录态 + 已初始化钱包；服务端要求至少一张封面。上链需等确认，可能几分钟。
+- 用户想「下架 / 重新上架」→ `dianshu_dataset_listing`（datasetId + action）。下架**立即生效**、
+  市场马上不可见，属于停止售卖，不是删除：用户没明确说下架就不要做。上架只是提交审核，
+  状态变「待审核」，通过后才恢复上架，别向用户承诺「已重新上架」。查看状态用
+  `dianshu_search(scope="mine")`（可带 status 过滤）。
 - 金额、余额按工具输出原样呈现，不要自行换算或四舍五入。
 - 翻页时保持 pageSize ≤ 20，避免一次灌爆上下文。
 

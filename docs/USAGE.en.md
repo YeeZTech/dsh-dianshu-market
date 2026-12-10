@@ -67,7 +67,8 @@ nickname without opening anything.
 | --- | --- |
 | "Any XX datasets on Dianshu" | `dianshu_search(scope="market", keyword="XX")` |
 | "What's on the homepage?" (no login) | `dianshu_search(scope="recommend")` |
-| "Did my datasets pass review?" | `dianshu_search(scope="mine")` |
+| "Did my datasets pass review?" | `dianshu_search(scope="mine")` (shows listing status) |
+| "Take dataset 1234 offline / put it back" | `dianshu_dataset_listing(datasetId=1234, action="offline"/"online")` |
 | "Show me dataset 1234" | `dianshu_dataset(datasetId=1234)` |
 | "Balance and recent purchases" | `dianshu_account` |
 | "Last month's spending" | `dianshu_transactions` |

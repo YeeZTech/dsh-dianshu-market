@@ -61,8 +61,10 @@ cookie token（典枢后端、尤其 KMS 只认这个），其次 localStorage t
 | --- | --- |
 | 「典枢上有没有 XX 数据集」 | `dianshu_search(scope="market", keyword="XX")` |
 | 「首页有什么推荐」（未登录也行） | `dianshu_search(scope="recommend")` |
-| 「我发布的数据集审核过了吗」 | `dianshu_search(scope="mine")` |
+| 「我发布的数据集审核过了吗」 | `dianshu_search(scope="mine")`（结果带上下架状态） |
+| 「我上架/下架里的数据」 | `dianshu_search(scope="mine", status=1)` / `status=2` |
 | 「看下 ID 1234 这个数据集」 | `dianshu_dataset(datasetId=1234)` |
+| 「把 ID 1234 下架 / 重新上架」 | `dianshu_dataset_listing(datasetId=1234, action="offline"/"online")` |
 | 「我还有多少钱 / 最近买了啥」 | `dianshu_account` |
 | 「最近一个月的消费明细」 | `dianshu_transactions` |
 | 「我买过的数据都能下载吗」 | `dianshu_orders(downloadableOnly=true)` |
@@ -188,6 +190,20 @@ CLI 的 Linux 机器）走 SSH，需要一次性配置。
 > 插件：草案（名称/价格/封面/文件数/封装后大小/审计模式/评估算法）+ 确认码 `A7K2M9`
 > 我：「就这样，发」
 > 插件：`dianshu_publish_confirm(draftId=…, confirmCode=A7K2M9)` → 数据集 #1234 + 页面链接
+
+### 发布之后：上架与下架
+
+数据集发布后走的是「审核 → 上架」流程，之后卖家可以随时下架、再申请上架：
+
+| 你说 | 助手调用 | 效果 |
+| --- | --- | --- |
+| 「把 ID 1234 下架」 | `dianshu_dataset_listing(datasetId=1234, action="offline")` | 立即生效，市场不可见 |
+| 「再把它上架」 | `dianshu_dataset_listing(datasetId=1234, action="online")` | 提交审核，状态变「待审核」，通过后自动上架 |
+| 「我发布的数据都是什么状态」 | `dianshu_search(scope="mine")` | 每条带「已上架 / 已下架 / 待审核 / 审核不通过」 |
+| 「我下架了哪些」 | `dianshu_search(scope="mine", status=2)` | 按状态过滤（1 上架 / 2 下架 / 3 待审 / 4 被拒） |
+
+注意两点：下架**立即生效**、不可撤销地停止售卖（可重新上架，但要再审核）；
+上架**不是立即恢复**，审核通过才重新出现在市场。已上架或审核中的数据集重复提交上架会被直接拒绝。
 ## 3.9 配置项在哪改
 
 v0.9.7：设置页卡片只展示**登录**与**下载目录**两项（界面精简，其余

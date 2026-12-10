@@ -106,8 +106,9 @@ The full manual lives in [docs/USAGE.en.md](./docs/USAGE.en.md)
 | `dianshu_login` | automated browser sign-in / bind token / status / logout | by action |
 | `dianshu_account` | profile + wallet overview | yes |
 | `dianshu_transactions` | wallet transaction history (paged) | yes |
-| `dianshu_search` | market search / homepage picks / my datasets | recommend is public |
+| `dianshu_search` | market search / homepage picks / my datasets (with listing status, filterable) | recommend is public |
 | `dianshu_dataset` | dataset detail (seller / price / format / URL) | yes |
+| `dianshu_dataset_listing` | take your own dataset offline, or re-submit it for review | yes |
 | `dianshu_orders` | orders; `downloadableOnly` for downloadable products | yes |
 | `dianshu_apis` | purchased API list & parameter detail | yes |
 | `dianshu_call_api` | direct purchased-API call (encrypted channel) | yes |

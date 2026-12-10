@@ -83,8 +83,9 @@
 | `dianshu_login` | 全自动浏览器登录 / 绑定 token / 查登录态 / 退出 | action |
 | `dianshu_account` | 资料 + 钱包余额一览 | 是 |
 | `dianshu_transactions` | 钱包交易明细（分页） | 是 |
-| `dianshu_search` | 市场搜索 / 首页推荐 / 我的数据集 | recommend 免登录 |
+| `dianshu_search` | 市场搜索 / 首页推荐 / 我的数据集（含上下架状态，可按状态筛） | recommend 免登录 |
 | `dianshu_dataset` | 数据集详情（卖家/价格/格式/URL） | 是 |
+| `dianshu_dataset_listing` | 上架 / 下架自己发布的数据集（下架立即生效，上架需重新审核） | 是 |
 | `dianshu_orders` | 已购订单；`downloadableOnly` 看可下载项 | 是 |
 | `dianshu_apis` | 已购数据 API 列表与参数详情 | 是 |
 | `dianshu_call_api` | 直接调用已购数据 API（加密通道自动） | 是 |
