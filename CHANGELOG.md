@@ -2,6 +2,24 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.11.1] - 2026-12-14
+
+### 新增
+- **零依赖的错误上报**：工具未预期异常会以 Sentry 事件发往
+  `trace.dianshudata.com`（项目 29），不引入 `@sentry/node` 或任何新依赖。
+  事件包含工具名、错误类型/消息/堆栈、插件版本与运行环境；**参数在发送前
+  递归脱敏**（token / cookie / 私钥 / apiKey 等键名一律替换为 `[redacted]`，
+  长字符串截断），不发文件内容与本地路径。
+- 配置项 `sentryDsn`（market 与 safebox 两行各一份）：默认指向公司 Sentry，
+  **留空即完全关闭**上报；上报失败只返回 `null`，不改变工具本身的失败语义。
+- **全局日志错误接进同一通道**：通过 Cordis `ctx.logger.exporter()` 注册一个
+  全局日志出口，宿主内部、后台任务、其他插件打的 `logger.error`（以及可选的
+  `logger.warn`）也会上报，事件带 `source=logger`、`logger` 名与 `log_type`。
+  内置节流：同一日志指纹 1 分钟内去重、每分钟最多 20 条，避免日志风暴打爆配额；
+  market 与 safebox 两行共用同一个 exporter，不会重复上报。
+- 配置项 `sentryWarnings`（默认 `true`）：是否连 `warn` 级日志一起上报；
+  `error` 级始终上报。插件卸载/重载时 exporter 随 fiber 自动移除，不留悬挂监听。
+
 ## [0.11.0] - 2026-12-14
 
 ### 变更

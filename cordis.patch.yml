@@ -32,6 +32,8 @@
         domainBackendUrl: ""                   # 安全域服务（安全可控发布，留空=按 env；测试环境暂无该地址）
         dsboxManagerUrl: ""                    # 域绑定服务（dsbox-manager，留空=按 env）
         kmsUrl: ""                             # KMS/OpenBao（托管安全域私钥，留空=按 env）
+        sentryDsn: https://9039e9c1072b6f7652b4c464d5fbcf50@trace.dianshudata.com/29  # 错误上报 Sentry DSN（留空=关闭）
+        sentryWarnings: true                        # 是否上报 warn 级日志（error 级始终上报）
     - id: dianshu-lib
       name: 'dsh-dianshu-market/kb'
       config:
@@ -47,3 +49,5 @@
         # Servers are per-call (host arg); root-only; passwords per host.
         outputDir: ~/Downloads/dianshu-market            # 账单落 <此目录>/dsbox-bills/（与市场共用同一根目录）
         requestTimeoutMs: 30000                          # 单请求超时毫秒 / per-request timeout
+        sentryDsn: https://9039e9c1072b6f7652b4c464d5fbcf50@trace.dianshudata.com/29  # 错误上报 Sentry DSN（留空=关闭）
+        sentryWarnings: true                        # 是否上报 warn 级日志（error 级始终上报）

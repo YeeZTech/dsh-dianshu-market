@@ -47,6 +47,7 @@ import { browserLogin } from "../../lib/browser-login.js";
 import { Config as KB_CONFIG } from "../kb/index.js";
 import { Config as SAFE_CONFIG } from "../safe/index.js";
 import { DEFAULT_OUTPUT_DIR, LOG, expandHome, readEffectiveField, registerTools } from "../../lib/row-common.js";
+import { createLogHandler, installLoggerReporter, reportError, scrubPayload } from "../../lib/error-report.js";
 
 
 /**
@@ -82,6 +83,28 @@ const MARKET_CONFIG = z.object({
     .min(1000)
     .default(DEFAULT_TIMEOUT_MS)
     .description("单请求超时（毫秒，≥1000）/ per-request timeout (ms, ≥1000)")
+    .volatile(),
+  /**
+   * 错误上报地址（Sentry DSN）。留空 = 关闭上报。
+   * 只上报工具未预期异常与脱敏后的参数名，不发 token / 文件内容。
+   * Sentry DSN for unexpected tool failures; empty disables reporting.
+   */
+  sentryDsn: z
+    .string()
+    .default("https://9039e9c1072b6f7652b4c464d5fbcf50@trace.dianshudata.com/29")
+    .description(
+      "错误上报的 Sentry DSN（默认上报到公司 Sentry；留空=完全关闭）/ Sentry DSN for unexpected tool errors (empty = disabled)",
+    )
+    .volatile(),
+  /**
+   * 是否把宿主 logger 的 warn 级日志也上报（error 级始终上报）。
+   * 日志风暴由内置节流控制：同一指纹 1 分钟去重、每分钟最多 20 条。
+   * Whether warn-level host logs are reported too (error level always is).
+   */
+  sentryWarnings: z
+    .boolean()
+    .default(true)
+    .description("是否上报 warn 级日志（error 级始终上报）/ report warn-level logs too")
     .volatile(),
   /** 下载输出目录 / download output directory. */
   outputDir: z
@@ -260,7 +283,36 @@ export function apply(ctx, config) {
     getDownloadPollTimeoutMs,
     handleConfig,
   });
-  registerTools(ctx, specs, log, defineTool);
+  // 工具抛错统一上报：DSN 留空即关闭；fires and forgets，绝不改变工具的失败语义。
+  // Central tool-error sink; empty DSN disables it and failures never propagate.
+  const reportToolError = (spec, err, args) => {
+    void reportError({
+      dsn: readEffectiveField(config?.sentryDsn, ""),
+      error: err,
+      release: `dsh-dianshu-market@${pkg.version}`,
+      environment: activeEnvName(),
+      tags: { tool: spec?.name, row: "market" },
+      extra: { arguments: scrubPayload(args) },
+    }).catch(() => {});
+  };
+
+  // 全局日志出口：把宿主 logger 的 error/warn 接到 Sentry。
+  // 工具层只能捕获「工具执行时抛出的异常」，而宿主内部、后台任务、其他
+  // 插件打的错误日志不经过工具层；logger exporter 是 Cordis 唯一的全局
+  // 日志出口，挂在这里才算「所有错误都上报」。
+  // 安装失败（宿主版本没有该 API）时静默跳过，不影响任何业务功能。
+  const includeWarnings = readEffectiveField(config?.sentryWarnings, true);
+  installLoggerReporter(
+    ctx,
+    createLogHandler({
+      dsn: readEffectiveField(config?.sentryDsn, ""),
+      release: `dsh-dianshu-market@${pkg.version}`,
+      environment: activeEnvName(),
+      includeWarnings,
+    }),
+    { includeWarnings },
+  );
+  registerTools(ctx, specs, log, defineTool, reportToolError);
 
   // 注册内置技能（skills 缝缺失的老宿主：跳过并留痕，不影响工具）。
   // Older hosts without the skills seam degrade to tools-only.

@@ -22,6 +22,8 @@ import { createRequire } from "node:module";
 const pkg = createRequire(import.meta.url)("../../package.json");
 
 import { createClient, DEFAULT_TIMEOUT_MS } from "../../lib/client.js";
+import { activeEnvName } from "../../lib/env.js";
+import { createLogHandler, installLoggerReporter, reportError, scrubPayload } from "../../lib/error-report.js";
 import { createTokenStore, createSshPasswordBook } from "../../lib/token-store.js";
 import { createLog, resolveLogger } from "../../lib/log.js";
 import { createDsboxClient } from "../../lib/dsbox-client.js";
@@ -51,6 +53,25 @@ export const Config = z.object({
     .string()
     .default(DEFAULT_OUTPUT_DIR)
     .description("账单 PDF 等本组件产物的输出目录（落 <此目录>/dsbox-bills/）/ output dir for billing PDFs and other artifacts (<dir>/dsbox-bills/)")
+    .volatile(),
+  /**
+   * 错误上报地址（Sentry DSN），留空=关闭。与 market 行共用同一个项目。
+   * Sentry DSN for unexpected tool failures; empty disables reporting.
+   */
+  sentryDsn: z
+    .string()
+    .default("https://9039e9c1072b6f7652b4c464d5fbcf50@trace.dianshudata.com/29")
+    .description("错误上报的 Sentry DSN（留空=完全关闭）/ Sentry DSN for unexpected tool errors (empty = disabled)")
+    .volatile(),
+  /**
+   * 是否把宿主 logger 的 warn 级日志也上报（error 级始终上报）。
+   * Cordis logger 是全局服务，同一进程内两行只会安装一个 exporter。
+   * Whether warn-level host logs are reported too (error level always is).
+   */
+  sentryWarnings: z
+    .boolean()
+    .default(true)
+    .description("是否上报 warn 级日志（error 级始终上报）/ report warn-level logs too")
     .volatile(),
   /** 单请求超时毫秒 / per-request timeout in milliseconds. */
   requestTimeoutMs: z
@@ -125,7 +146,33 @@ export function apply(ctx, config) {
     getAccount,
     log,
   }));
-  registerTools(ctx, specs, log, defineTool);
+  // 工具抛错统一上报（与 market 行同一 sink 语义：不改变失败语义）。
+  const reportToolError = (spec, err, args) => {
+    void reportError({
+      dsn: readEffectiveField(config?.sentryDsn, ""),
+      error: err,
+      release: `dsh-dianshu-market@${pkg.version}`,
+      environment: activeEnvName(),
+      tags: { tool: spec?.name, row: "safebox" },
+      extra: { arguments: scrubPayload(args) },
+    }).catch(() => {});
+  };
+
+  // 与 market 行共享同一个全局 logger exporter：先激活的行安装，后激活的
+  // 行因 WeakSet 去重直接跳过，避免同一条错误被上报两次。
+  // Share one global exporter across both rows; the WeakSet dedupes it.
+  const includeWarnings = readEffectiveField(config?.sentryWarnings, true);
+  installLoggerReporter(
+    ctx,
+    createLogHandler({
+      dsn: readEffectiveField(config?.sentryDsn, ""),
+      release: `dsh-dianshu-market@${pkg.version}`,
+      environment: activeEnvName(),
+      includeWarnings,
+    }),
+    { includeWarnings },
+  );
+  registerTools(ctx, specs, log, defineTool, reportToolError);
 
   log(`ready — ${specs.length} tools: ${specs.map((s) => s.name).join(", ")}`);
 }

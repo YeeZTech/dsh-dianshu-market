@@ -132,6 +132,8 @@
 | `domainBackendUrl` | 空（按 `env`；测试环境暂无） | 安全域服务（安全可控发布） |
 | `dsboxManagerUrl` | 空（按 `env`；测试环境暂无） | 域绑定服务（dsbox-manager） |
 | `kmsUrl` | 空（按 `env`） | KMS/OpenBao（托管安全域私钥） |
+| `sentryDsn` | 公司 Sentry | 工具未预期异常 + 全局日志错误上报（参数脱敏后发送）；**留空即完全关闭** |
+| `sentryWarnings` | `true` | 是否连 `warn` 级日志一起上报（`error` 始终上报） |
 
 **数据安全柜字段**
 
@@ -140,6 +142,8 @@
 | `dsboxApiUrl` | 空（按 `env`；测试环境暂无） | 安全柜 API 域名；留空且环境无地址时工具明确报「未配置」，不会回落到生产 |
 | `outputDir` | `~/Downloads/dianshu-market` | 账单 PDF 落 `<此目录>/dsbox-bills/` |
 | `requestTimeoutMs` | `30000` | 单请求超时毫秒 |
+| `sentryDsn` | 公司 Sentry | 与市场行同一项目；留空即关闭 |
+| `sentryWarnings` | `true` | 与市场行共用同一个日志出口（两行只装一次） |
 
 **知识库字段（预留）**：仅 `libBaseUrl`（转正后生效）。
 
