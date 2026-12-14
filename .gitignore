@@ -48,3 +48,6 @@ coverage/
 # ── 其他 / other ────────────────────────────────────────────────────
 tmp/
 temp/
+
+# ── 本机发版手册（含账号/OTP 操作细节，不提交）/ local release runbook ──
+RELEASE.md

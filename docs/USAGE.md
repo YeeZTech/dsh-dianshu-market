@@ -221,7 +221,13 @@ CLI 的 Linux 机器）走 SSH，需要一次性配置。
   前缀）、`apiDataKeep`（调用结果留档开关）、`downloadPollTimeoutMs`
   （链上发布等待上限）、`helperPage`（登录协助页实验开关，默认关）、
   `dosUrl`（上传地址）、`domainBackendUrl` / `dsboxManagerUrl` / `kmsUrl`
-  （安全可控发布的三条后端，公开交付用不到；测试环境暂无前两条）。
+  （安全可控发布的三条后端，公开交付用不到；测试环境暂无前两条）、
+  `sentryDsn`（错误上报地址，默认公司 Sentry，**留空即关闭**；只上报
+  脱敏后的异常，不发 token 与文件内容）、`sentryWarnings`（是否连 `warn`
+  级日志一起上报，默认开；`error` 始终上报）。
+- 全局日志：插件会把宿主 `logger.error`（以及开启时的 `logger.warn`）也发到
+  同一个 Sentry 项目，事件带 `source=logger`。同一日志 1 分钟内只报一次、
+  每分钟最多 20 条；market 与 safebox 共用同一个出口，不会重复上报。
 - 数据安全柜 1 项：`dsboxApiUrl`（`outputDir` / `requestTimeoutMs` 与
   市场共用同一字段）。`dsboxCmdHost`/`dsboxCmdUser` 已退役：
   服务器与登录用户按次在会话里给（非 root 自动 sudo，命令仍以 root 运行）。
