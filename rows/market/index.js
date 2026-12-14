@@ -293,7 +293,12 @@ export function apply(ctx, config) {
     const disposers = [];
     for (const route of routes) {
       try {
-        const dispose = sctx.webServer.register(route);
+        // 显式声明 required：让 DSH 宿主认证层接管（cookie / token 校验），
+        // 插件自带的 Origin 守卫保留作纵深防御。
+        // Declare auth "required" so the DSH host authenticates every bridge
+        // route (cookie/token); the plugin's own origin check stays as defense
+        // in depth.
+        const dispose = sctx.webServer.register({ ...route, auth: "required" });
         if (typeof dispose === "function") disposers.push(dispose);
       } catch (err) {
         log(`bridge route ${route.path} failed: ${err?.message ?? err}`);

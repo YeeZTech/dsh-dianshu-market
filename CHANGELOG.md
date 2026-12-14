@@ -2,6 +2,26 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.11.0] - 2026-12-14
+
+### 变更
+- 桥接路由（`/api/dianshu-bridge/*`、`/api/dianshu-lib-bridge/*`）显式声明
+  `auth: "required"`，由 DSH 宿主认证层校验 cookie / token；插件自带的
+  Origin 同源守卫保留，作为纵深防御。未携带凭据的请求现在由宿主直接拒绝
+  （实测 401），不再只依赖插件自己的判断。
+- `engines.dsh` 收窄为 `^0.3.0-rc.1`：路由级鉴权与认证层只在 DSH 0.3 上
+  验证过，0.2.x 不再放行。
+
+### 修复
+- `playwright-core` 解析候选补齐：profile 根目录（此前误写成
+  `profiles/<name>/node_modules/dsh-dianshu-market`，少一层）、全局 npm
+  安装位置（`~/.local/lib`、`~/.npm-global/lib`、`/opt/homebrew/lib`、
+  `/usr/local/lib`）与 `NODE_PATH`。本地目录安装未执行 `npm install` 时，
+  「浏览器登录」会给出带安装提示的错误，其余功能不受影响。
+
+### 文档
+- README「本地目录安装」补上先执行 `npm install` 的前置步骤。
+
 ## [0.10.0] - 2026-12-10
 
 ### 变更
