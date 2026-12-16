@@ -65,16 +65,11 @@ safe rows are headless tool components configured via `dianshu_config`:
 
 ## Quick start
 
-1. **Install** (any of):
-   - Plugin market search "Dianshu" (once published); or
-   - Local-directory install: Settings → Plugins → install from a local
-     directory, pointing at this checkout; or
-   - From source: `git clone`, run `npm install` in the repo (pulls the
-     single runtime dependency playwright-core — used only to open your
-     local browser for sign-in; no browser binaries are downloaded),
-     then install from the local directory.
-   - ⚠️ Upgrading from v0.8.x: **uninstall, then reinstall**. Component
-     rows are written
+1. **Install**: full steps are in the [installation guide](./docs/INSTALL.en.md).
+   Ways to install: paste the package name on the Plugins page / ask the AI
+   in one sentence / the dsh-market plugin market / Gitee or GitHub repo
+   addresses.
+   - ⚠️ To upgrade: **uninstall, then reinstall**. Component rows are written
      into the profile at install time — a restart alone will not
      refresh them.
 2. **Sign in** (fully automated, nothing to copy):
