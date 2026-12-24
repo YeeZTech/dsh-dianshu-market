@@ -68,7 +68,8 @@ nickname without opening anything.
 | "Any XX datasets on Dianshu" | `dianshu_search(scope="market", keyword="XX")` |
 | "What's on the homepage?" (no login) | `dianshu_search(scope="recommend")` |
 | "Did my datasets pass review?" | `dianshu_search(scope="mine")` (shows listing status) |
-| "Take dataset 1234 offline / put it back" | `dianshu_dataset_listing(datasetId=1234, action="offline"/"online")` |
+| "Take dataset 1234 offline / put it back / delete it" | `dianshu_dataset_listing(datasetId=1234, action="offline"/"online"/"delete")` |
+| "Rename / reprice / re-describe dataset 1234" | `dianshu_dataset_edit(...)` → `dianshu_dataset_edit_confirm(draftId, confirmCode)` |
 | "Show me dataset 1234" | `dianshu_dataset(datasetId=1234)` |
 | "Balance and recent purchases" | `dianshu_account` |
 | "Last month's spending" | `dianshu_transactions` |
@@ -201,6 +202,31 @@ Notes:
 - Intermediate files (`.sealed` / `.meta.json` / temporary zip) are cleaned up.
 - Drafts live under `<outputDir>/publish-drafts/` (only the code hash is stored,
   never the plaintext code) and are deleted after a successful confirm.
+
+### Editing metadata (two-step: draft → confirm)
+
+Name / price / tags / description / covers / seller commission go through
+`dianshu_dataset_edit`, with the same two-step gate as publishing:
+
+1. **Draft** `dianshu_dataset_edit(datasetId, ...fields to change)`: read-only
+   baseline from the live detail, returns a field-by-field diff and a 6-char
+   confirm code — nothing is submitted.
+2. **Confirm** `dianshu_dataset_edit_confirm(draftId, confirmCode)`: only after
+   the user reviews the draft and explicitly agrees does the edit get submitted.
+
+Notes:
+
+- Fields you omit keep their live values. `imageUrls` (https URLs or local image
+  paths; local files are uploaded to the image host at confirm time) fully
+  replaces the current covers.
+- **Data files and the file type (`pattern`) cannot be changed** — republish for
+  that. Advanced options (audit server etc.) are not editable either.
+- Submitting moves the dataset back to `pending review` (verified against the
+  test environment).
+- Drafts expire after 30 minutes and can run once; if a local cover file changes
+  after the draft was made, the confirm is rejected.
+- `action="delete"` permanently removes an offline/rejected dataset (irreversible;
+  already-purchased orders are unaffected).
 ## 3.9 Where to edit settings
 
 The settings card shows ONLY the sign-in block and the download

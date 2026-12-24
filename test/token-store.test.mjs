@@ -7,6 +7,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { LIB_TOKEN_ENV_NAME, LIB_TOKEN_RECORD_KEY, SSH_TOKEN_RECORD_KEY, TOKEN_ENV_NAME, TOKEN_RECORD_KEY, createSshPasswordBook, createTokenStore } from "../lib/token-store.js";
+import { isRecordKey } from "../lib/credential-key.js";
+import { setActiveEnv } from "../lib/env.js";
 
 /**
  * 构造内存版 credentials 缝（record + ref 两层）。
@@ -111,6 +113,29 @@ test("mask：短值全遮，长值留首尾 4 位", () => {
 test("记录键符合 <owner>/<id> 规范", () => {
   assert.equal(TOKEN_RECORD_KEY, "dianshu/token");
   assert.match(TOKEN_ENV_NAME, /^[A-Z_][A-Z0-9_]*$/); // POSIX 标识符形态
+});
+
+test("环境分键（v0.11.2）：主站 store 跟随当前环境，两环境登录态互不踩", async () => {
+  // 背景：旧版一把 dianshu/token 不分环境，env=test 后拿生产存量 token
+  // 请求 test API 必 401（2026-12-24 实测）。分键后各存各的。
+  setActiveEnv("test");
+  try {
+    const seam = fakeSeam();
+    const store = createTokenStore({ getCredentials: () => seam });
+    await store.set("TEST_T");
+    assert.equal(seam.records.get("dianshu/token-test").payload.token, "TEST_T");
+    assert.equal(seam.records.has("dianshu/token"), false, "test 键绝不碰生产记录");
+    assert.equal(await store.read(), "TEST_T");
+    // 键名过宿主合法性校验（两段、小写）
+    assert.equal(isRecordKey("dianshu/token-test"), true);
+    // 构造后切环境，同一实例下一次读取就跟着变（volatile 语义）
+    setActiveEnv("production");
+    assert.equal(await store.read(), "", "生产键里没有这个 token");
+    await store.set("PROD_T");
+    assert.equal(seam.records.get("dianshu/token").payload.token, "PROD_T");
+  } finally {
+    setActiveEnv("production");
+  }
 });
 
 test("双实例：主站与知识库凭据互不可见（v0.7.0 组件化）", async () => {

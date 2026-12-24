@@ -82,7 +82,7 @@
 | `dianshu_transactions` | 钱包交易明细（分页） | 是 |
 | `dianshu_search` | 市场搜索 / 首页推荐 / 我的数据集（含上下架状态，可按状态筛） | recommend 免登录 |
 | `dianshu_dataset` | 数据集详情（卖家/价格/格式/URL） | 是 |
-| `dianshu_dataset_listing` | 上架 / 下架自己发布的数据集（下架立即生效，上架需重新审核） | 是 |
+| `dianshu_dataset_listing` | 上架 / 下架 / 删除自己发布的数据集（下架立即生效；上架需重新审核；删除不可逆） | 是 |
 | `dianshu_orders` | 已购订单；`downloadableOnly` 看可下载项 | 是 |
 | `dianshu_apis` | 已购数据 API 列表与参数详情 | 是 |
 | `dianshu_call_api` | 直接调用已购数据 API（加密通道自动） | 是 |
@@ -92,6 +92,8 @@
 | `dianshu_workspace` | 下载台账与工作区管理 | 否 |
 | `dianshu_publish_data` | 发布第一步：只出草案（参数体检 + 确认码），不加密不上传不上链 | 是 |
 | `dianshu_publish_confirm` | 发布第二步：用户批准后凭确认码真正封装 → 上传 → 建集 → 上链 | 是 |
+| `dianshu_dataset_edit` | 编辑第一步：元数据改动只出差异草案（名称/价格/标签/说明/封面/分佣）+ 确认码，不提交 | 是 |
+| `dianshu_dataset_edit_confirm` | 编辑第二步：用户批准后凭确认码提交（状态变「待审核」；文件与后缀不可改） | 是 |
 | `dianshu_config` | 聊天里查看/修改三个组件的配置项（等价设置页卡片） | 否 |
 
 ## 数据安全柜组件：7 工具

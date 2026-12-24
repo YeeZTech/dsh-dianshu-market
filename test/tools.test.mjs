@@ -27,6 +27,8 @@ const TOOL_NAMES = [
   "dianshu_config",
   "dianshu_publish_data",
   "dianshu_publish_confirm",
+  "dianshu_dataset_edit",
+  "dianshu_dataset_edit_confirm",
 ];
 
 /**
@@ -74,7 +76,7 @@ function harness(replies = {}, token = "T", extra = {}) {
   return { specs, byName, tokens, client };
 }
 
-test("规格齐全：16 个工具、名字唯一、字段完备", () => {
+test("规格齐全：18 个工具、名字唯一、字段完备", () => {
   const { specs } = harness();
   assert.deepEqual(specs.map((s) => s.name), TOOL_NAMES);
   for (const s of specs) {

@@ -2,6 +2,27 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.11.2] - 2026-12-24
+
+### 新增
+- **编辑已发布数据集的元数据**（两段式，与发布同款闸门）：
+  `dianshu_dataset_edit(datasetId, datasetName?, price?, tag?, description?, descFormat?,
+  imageUrls?, rcrFromSeller?)` 只做只读体检并输出「字段 从→到」差异草案与 6 位确认码；
+  用户明确同意后 `dianshu_dataset_edit_confirm(draftId, confirmCode)` 才真正提交。
+  缺省字段沿用线上值；封面支持 https 图片地址或本地图片路径（本地文件在确认阶段
+  自动上传图床）；草案 30 分钟有效、只能执行一次。
+  边界（与网站编辑页一致）：**数据文件与文件后缀 pattern 不可改**，审核方式等
+  高级选项不可改；提交后状态变「待审核」，需再过一轮平台审核。
+- `dianshu_dataset_listing` 新增 `action="delete"`：删除自己发布的数据集，**不可逆**，
+  仅「已下架」或「审核不通过」的可删（已上架需先 offline，审核中不可删）；
+  已购用户的订单不受影响。
+
+### 变更
+- 登录 token 的记录键按环境分离（`dianshu/token` 生产 / `dianshu/token-test` 测试）：
+  切换 `env` 后两环境登录态互不覆盖，不再需要来回重新登录。
+- 浏览器登录的 SSO 端点跟随 `env`：`env=test` 时走测试 SSO
+  （test-sso / test-account 回调），修复了此前测试环境登录实际拿到生产 token 的问题。
+
 ## [0.11.1] - 2026-12-14
 
 ### 新增
