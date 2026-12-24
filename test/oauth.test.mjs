@@ -17,9 +17,13 @@ import {
   extractCode,
   exchangeCode,
   OAuthExchangeError,
-  SSO_CLIENT_ID,
-  SSO_STATE_CLI,
+  ssoAuthorizeUrl,
+  ssoTokenUrl,
+  ssoClientId,
+  ssoRedirectUri,
+  ssoStateCli,
 } from "../lib/oauth.js";
+import { setActiveEnv } from "../lib/env.js";
 
 test("randomVerifier：43 字符 base64url，两次不同", () => {
   const v1 = randomVerifier();
@@ -35,18 +39,58 @@ test("challengeFor：S256 = base64url(sha256(verifier))", () => {
   assert.doesNotMatch(challengeFor(v), /[=+/]/, "base64url 不带填充与特殊字符");
 });
 
-test("buildAuthorizeUrl：PKCE 参数齐全", () => {
+test("buildAuthorizeUrl：PKCE 参数齐全（生产环境默认）", () => {
+  setActiveEnv("production");
   const { url, verifier, challenge } = buildAuthorizeUrl();
   const u = new URL(url);
   assert.equal(u.origin + u.pathname, "https://sso.dianshudata.com/login/oauth/authorize");
-  assert.equal(u.searchParams.get("client_id"), SSO_CLIENT_ID);
+  assert.equal(u.searchParams.get("client_id"), ssoClientId());
   assert.equal(u.searchParams.get("response_type"), "code");
   assert.equal(u.searchParams.get("redirect_uri"), "https://account.dianshudata.com/callback/");
   assert.equal(u.searchParams.get("scope"), "read");
-  assert.equal(u.searchParams.get("state"), SSO_STATE_CLI);
+  assert.equal(u.searchParams.get("state"), "https://dianshudata.com/cliCallback");
   assert.equal(u.searchParams.get("code_challenge_method"), "S256");
   assert.equal(u.searchParams.get("code_challenge"), challenge);
   assert.equal(challenge, challengeFor(verifier));
+});
+
+test("buildAuthorizeUrl：env=test 时整套 SSO 端点跟随测试环境（登录不再打生产）", () => {
+  setActiveEnv("test");
+  try {
+    assert.equal(ssoAuthorizeUrl(), "https://test-sso.dianshudata.com/login/oauth/authorize");
+    assert.equal(ssoTokenUrl(), "https://test-sso.dianshudata.com/api/login/oauth/access_token");
+    assert.equal(ssoClientId(), "2ca9e76c06266f8be002");
+    assert.equal(ssoRedirectUri(), "https://test-account.dianshudata.com/callback/");
+    assert.equal(ssoStateCli(), "https://test.dianshudata.com/cliCallback");
+    const { url } = buildAuthorizeUrl();
+    const u = new URL(url);
+    assert.equal(u.origin, "https://test-sso.dianshudata.com");
+    assert.equal(u.searchParams.get("client_id"), "2ca9e76c06266f8be002");
+    assert.equal(u.searchParams.get("redirect_uri"), "https://test-account.dianshudata.com/callback/");
+    assert.equal(u.searchParams.get("state"), "https://test.dianshudata.com/cliCallback");
+  } finally {
+    setActiveEnv("production");
+  }
+});
+
+test("exchangeCode：默认端点与 Origin 跟随当前环境", async () => {
+  setActiveEnv("test");
+  try {
+    const seen = [];
+    await exchangeCode({
+      code: "C1",
+      verifier: "V1",
+      fetchImpl: async (url, init) => {
+        seen.push({ url, headers: init.headers });
+        return { status: 200, json: async () => ({ access_token: "t" }) };
+      },
+    });
+    assert.equal(seen[0].url, "https://test-sso.dianshudata.com/api/login/oauth/access_token");
+    assert.equal(seen[0].headers.Origin, "https://test.dianshudata.com");
+    assert.equal(seen[0].headers.Referer, "https://test.dianshudata.com/");
+  } finally {
+    setActiveEnv("production");
+  }
 });
 
 test("buildAuthorizeUrl：可注入固定 verifier（测试确定性）", () => {

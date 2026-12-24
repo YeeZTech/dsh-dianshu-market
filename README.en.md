@@ -103,7 +103,7 @@ The full manual lives in [docs/USAGE.en.md](./docs/USAGE.en.md)
 | `dianshu_transactions` | wallet transaction history (paged) | yes |
 | `dianshu_search` | market search / homepage picks / my datasets (with listing status, filterable) | recommend is public |
 | `dianshu_dataset` | dataset detail (seller / price / format / URL) | yes |
-| `dianshu_dataset_listing` | take your own dataset offline, or re-submit it for review | yes |
+| `dianshu_dataset_listing` | take your own dataset offline, re-submit it for review, or delete it permanently | yes |
 | `dianshu_orders` | orders; `downloadableOnly` for downloadable products | yes |
 | `dianshu_apis` | purchased API list & parameter detail | yes |
 | `dianshu_call_api` | direct purchased-API call (encrypted channel) | yes |
@@ -113,6 +113,8 @@ The full manual lives in [docs/USAGE.en.md](./docs/USAGE.en.md)
 | `dianshu_workspace` | downloads ledger & workspace management | no |
 | `dianshu_publish_data` | publish step 1: draft only (parameter preflight + confirmation code), no sealing/upload/on-chain | yes |
 | `dianshu_publish_confirm` | publish step 2: run the approved draft (seal → upload → dataset → on-chain) | yes |
+| `dianshu_dataset_edit` | edit step 1: metadata changes as a read-only diff draft + confirm code (name / price / tags / description / covers / commission) | yes |
+| `dianshu_dataset_edit_confirm` | edit step 2: submit the approved draft (dataset goes back to review; files and pattern stay untouched) | yes |
 | `dianshu_config` | View/change component settings in chat (parity of the settings card) | No |
 
 ## Safe-box component: 7 tools
