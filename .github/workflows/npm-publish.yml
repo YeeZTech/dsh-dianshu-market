@@ -1,0 +1,64 @@
+# npm 自动发布工作流（Trusted Publishing / OIDC，无需任何 token）
+#
+# 触发方式：推送形如 v1.2.3 的 git 标签（tag）。
+# 前置条件（只需配置一次）：
+#   在 npm 包页面 Settings → Trusted Publisher → GitHub Actions 里登记：
+#     Repository type: Public（本仓库）
+#     Workflow owner:  YeeZTech
+#     Workflow name:   dsh-dianshu-market
+#     Workflow file:   npm-publish.yml   ← 必须与本文件名一致
+# 登记后 npm 通过 GitHub 的 OIDC 令牌识别"这个仓库的这个文件发来的发布请求"，
+# 不再需要 granular token，也不受 2FA/OTP 影响。
+name: npm-publish
+
+on:
+  push:
+    tags:
+      - "v*" # 只响应 v0.11.4 / v1.2.0 这类版本标签
+
+jobs:
+  publish:
+    name: 测试并发布到 npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Trusted Publishing（OIDC）必需的权限，缺了 npm publish 会报 401
+    steps:
+      # 1) 检出被打了标签的那份代码
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      # 2) 装 Node 24（自带 npm 11.x，Trusted Publishing 要求 npm >= 11.5.1）
+      #    registry-url 让 npm publish 知道发到官方源；
+      #    注意：这里刻意【不配】NODE_AUTH_TOKEN——配了 npm 会走 token 通道而跳过 OIDC。
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: "https://registry.npmjs.org"
+
+      # 3) 校验：package.json 的 version 必须与标签一致（标签 v0.11.4 ↔ version 0.11.4）。
+      #    防止"忘了改版本号就打 tag"导致发布失败或发错版本。
+      - name: 校验版本号与标签一致
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "$PKG" ]; then
+            echo "::error::标签是 v$TAG，但 package.json 版本是 $PKG，两者必须一致"
+            exit 1
+          fi
+          echo "版本号一致：$PKG"
+
+      # 4) 按锁文件安装依赖（本包无运行时依赖，此步很快，只为环境干净）
+      - name: 安装依赖
+        run: npm ci --no-audit --no-fund
+
+      # 5) 发布前先跑全量测试，测试不过就不发（质量闸门）
+      - name: 运行测试
+        run: npm test
+
+      # 6) 正式发布。--provenance 生成来源证明（npm 网页显示 "Provenance: GitHub Actions"），
+      #    同时也是 Trusted Publishing 的硬性要求；--access public 对本包非必需（无 scope），
+      #    留着是为了将来若改 @scope 包也不会踩"默认 restricted"的坑。
+      - name: 发布到 npm
+        run: npm publish --provenance --access public --registry=https://registry.npmjs.org
